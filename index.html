@@ -1,0 +1,1631 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1a3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Штаб">
+<title>Новогодний штаб</title>
+<style>
+:root{
+  --gold:#f5c451; --gold-2:#ffdf8a;
+  --radius:18px;
+  --nav-h:66px;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+}
+/* тёмная — основная; светлая включается атрибутом data-ny="snow" (не data-theme, его занимает окно просмотра) */
+:root{color-scheme:dark;
+  --bg-1:#0b1a3a; --bg-2:#150c2e;
+  --card:rgba(255,255,255,.08); --card-b:rgba(245,196,81,.28);
+  --text:#fff8e8; --muted:#b9c4e0; --accent:var(--gold);
+  --nav:rgba(8,14,34,.92); --on-accent:#2a1a00;
+}
+:root[data-ny="snow"]{color-scheme:light;
+  --bg-1:#eaf3ff; --bg-2:#fdf7ee;
+  --card:rgba(255,255,255,.85); --card-b:rgba(176,120,20,.35);
+  --text:#1c2748; --muted:#58648a; --accent:#b8860b;
+  --nav:rgba(255,255,255,.94); --on-accent:#fff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--font); font-size:18px; line-height:1.4; color:var(--text);
+  background:linear-gradient(160deg,var(--bg-1),var(--bg-2)) fixed;
+  overscroll-behavior-y:contain;
+}
+#app{width:100%;max-width:900px;margin:0 auto;min-height:100%;padding:16px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+.view{display:none;animation:fade .25s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1{font-size:1.5rem;margin:.2em 0 .6em;color:var(--accent)}
+h2{font-size:1.2rem;margin:1.2em 0 .5em}
+.card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--radius);padding:16px;backdrop-filter:blur(6px)}
+.muted{color:var(--muted)}
+.btn{font:inherit;font-weight:700;border:0;border-radius:14px;padding:12px 18px;cursor:pointer;
+  background:var(--accent);color:var(--on-accent);min-height:48px}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--card-b)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0}
+.row+.row{border-top:1px solid var(--card-b)}
+/* переключатель */
+.switch{position:relative;width:54px;height:30px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.switch span{position:absolute;inset:0;border-radius:30px;background:rgba(128,128,128,.4);transition:.2s}
+.switch span:before{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s}
+.switch input:checked+span{background:var(--accent)}
+.switch input:checked+span:before{transform:translateX(24px)}
+/* нижняя панель */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--nav);border-top:1px solid var(--card-b);
+  padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
+nav .in{max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h)}
+nav button{background:none;border:0;color:var(--muted);font:inherit;font-size:.72rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
+nav button .ic{font-size:1.5rem;line-height:1}
+nav button.active{color:var(--accent);font-weight:700}
+/* снег */
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:50}
+/* таймер */
+.countdown{text-align:center;background:linear-gradient(145deg,rgba(245,196,81,.18),rgba(255,255,255,.06))}
+.countdown .lbl{font-size:.9rem;color:var(--muted);letter-spacing:.04em}
+.cd-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.cd-grid div{background:var(--card);border:1px solid var(--card-b);border-radius:14px;padding:8px 2px}
+.cd-grid b{display:block;font-size:2rem;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums}
+.cd-grid small{font-size:.75rem;color:var(--muted)}
+.next-ev{font-size:1rem}
+.next-ev b{color:var(--accent)}
+/* профиль */
+.profile{display:flex;align-items:center;gap:14px}
+.ava{width:64px;height:64px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:2.2rem;
+  background:var(--card);border:2px solid var(--accent);overflow:hidden}
+.ava img{width:100%;height:100%;object-fit:cover}
+.profile .nm{font-size:1.25rem;font-weight:700}
+.profile .tm{font-size:.9rem;color:var(--muted)}
+.profile .tot{margin-left:auto;text-align:center}
+.profile .tot b{display:block;font-size:2rem;line-height:1;color:var(--accent)}
+.profile .tot small{color:var(--muted);font-size:.75rem}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.chip{background:var(--card);border:1px solid var(--card-b);border-radius:12px;padding:6px 4px;text-align:center;font-size:.72rem;line-height:1.2}
+.chip b{display:block;font-size:1.2rem;color:var(--accent)}
+/* игры */
+.games{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.game{font:inherit;color:var(--text);text-align:center;cursor:pointer;min-height:96px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 6px}
+.game:active{transform:scale(.97)}
+.game .gi{font-size:2.2rem;line-height:1}
+.game .gn{font-weight:700;font-size:1rem}
+/* окно выбора игрока */
+.modal{position:fixed;inset:0;z-index:100;background:rgba(5,8,20,.75);display:flex;align-items:center;justify-content:center;padding:20px}
+.modal .box{width:100%;max-width:420px;background:var(--bg-1);border:1px solid var(--card-b);border-radius:22px;padding:20px}
+.modal .box h2{margin-top:0}
+.pick{display:flex;flex-direction:column;gap:10px}
+.back{margin-bottom:8px}
+/* расписание и рейтинг */
+.ev{display:flex;align-items:center;gap:12px;margin:8px 0}
+.ev .t{font-size:1.5rem;font-weight:800;font-variant-numeric:tabular-nums;min-width:4.2ch;color:var(--accent)}
+.ev .n{flex:1;min-width:0;font-weight:700}
+.ev .n small{display:block;font-weight:400;color:var(--muted)}
+.ev.past{opacity:.5}
+.ev.next{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.badge{font-size:.7rem;font-weight:800;background:var(--accent);color:var(--on-accent);border-radius:20px;padding:2px 8px;margin-left:6px;vertical-align:middle}
+.ev .tools{display:flex;gap:4px}
+.ev .tools button{background:none;border:0;font-size:1.2rem;padding:8px;cursor:pointer}
+.rk{display:flex;align-items:center;gap:12px;margin:8px 0}
+.rk .pl{font-size:1.8rem;min-width:2.2ch;text-align:center;font-weight:800;color:var(--accent)}
+.rk .n{flex:1;min-width:0;font-weight:700}
+.rk .n small{display:block;font-weight:400;color:var(--muted)}
+.rk .sc{font-size:1.6rem;font-weight:800;color:var(--accent)}
+.rk.me{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.rk .ava{width:48px;height:48px;font-size:1.6rem}
+/* праздничная табличка */
+.party{position:relative;width:min(92vw,420px);max-height:92vh;overflow:auto;text-align:center;border-radius:26px;padding:26px 20px 22px;
+  background:linear-gradient(160deg,#16275a,#4a1230);border:3px solid var(--gold);color:#fff8e8;
+  box-shadow:0 0 40px rgba(245,196,81,.5),0 20px 60px rgba(0,0,0,.6);animation:pop .5s cubic-bezier(.3,1.5,.5,1)}
+@keyframes pop{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}
+.party .deco{font-size:1.8rem;letter-spacing:.3em;margin-bottom:6px}
+.party .ph{font-size:.9rem;color:var(--gold);letter-spacing:.08em;text-transform:uppercase}
+.party .pt{font-size:1.9rem;font-weight:800;line-height:1.2;margin:10px 0;word-break:break-word}
+.party .tm{font-size:3rem;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.party .btn{width:100%;margin-top:10px;font-size:1.3rem;min-height:56px}
+.party .btn.ghost{color:#fff8e8;font-size:1rem;min-height:44px}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:130}
+/* настройки */
+.field{display:block;margin:10px 0}
+.field>span{display:block;font-size:.85rem;color:var(--muted);margin-bottom:4px}
+.input{width:100%;font:inherit;color:var(--text);background:var(--card);border:1px solid var(--card-b);border-radius:12px;padding:12px;min-height:48px}
+select.input option{color:#111}
+.avs{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.avs button{font-size:1.8rem;width:52px;height:52px;border-radius:50%;background:var(--card);border:2px solid transparent;cursor:pointer}
+.avs button.sel{border-color:var(--accent)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn.sm{padding:8px 12px;min-height:40px;font-size:.9rem}
+/* колесо */
+.turn{text-align:center;font-size:1.15rem;margin:4px 0 12px}
+.turn b{color:var(--accent)}
+.linkbtn{background:none;border:0;color:var(--muted);font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;padding:6px}
+.wheel-wrap{position:relative;margin:8px auto;width:fit-content}
+.wheel-wrap canvas{display:block;border-radius:50%;box-shadow:0 0 0 6px var(--accent),0 10px 30px rgba(0,0,0,.45);will-change:transform}
+.pointer{position:absolute;left:50%;top:-14px;transform:translateX(-50%);z-index:2;width:0;height:0;
+  border-left:15px solid transparent;border-right:15px solid transparent;border-top:32px solid var(--accent);
+  filter:drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+.hub{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;
+  background:var(--accent);border:4px solid #fff;display:grid;place-items:center;font-size:1.3rem;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.btn.big{font-size:1.4rem;padding:16px 40px;min-height:60px;border-radius:20px;box-shadow:0 6px 18px rgba(245,196,81,.35)}
+.btn[disabled]{opacity:.5}
+.center{text-align:center;margin:14px 0}
+details.peek{margin-top:18px}
+details.peek summary{cursor:pointer;color:var(--accent)}
+details.peek li{margin:4px 0}
+details.peek li.used{opacity:.45;text-decoration:line-through}
+.flipwrap{position:fixed;inset:0;z-index:90;background:rgba(5,8,20,.8);display:flex;align-items:center;justify-content:center;padding:16px;perspective:1200px}
+.flip{width:min(90vw,380px);min-height:min(70vh,420px);position:relative;transform-style:preserve-3d;
+  transition:transform .9s cubic-bezier(.3,1.2,.4,1);transform:scale(.3) rotateY(0)}
+.flip.in{transform:scale(1) rotateY(0)}
+.flip.open{transform:scale(1) rotateY(180deg)}
+.face{position:absolute;inset:0;border-radius:24px;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;
+  box-shadow:0 20px 50px rgba(0,0,0,.6);border:3px solid var(--gold)}
+.face.front{font-size:1.6rem;font-weight:800;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.5)}
+.face.front i{font-style:normal;font-size:4rem;display:block;margin-bottom:8px}
+.face.back{transform:rotateY(180deg);background:linear-gradient(160deg,#16275a,#2a1146);color:#fff8e8;gap:12px}
+.face.back .gname{font-size:.9rem;color:var(--gold);letter-spacing:.06em;text-transform:uppercase}
+.face.back .task{font-size:1.7rem;font-weight:700;line-height:1.25;word-break:break-word}
+.face.back .tm{font-size:2.6rem;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.face.back .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:6px}
+.respin{position:absolute;right:10px;bottom:6px;background:none;border:0;color:#fff8e8;opacity:.28;font-size:.75rem;padding:8px;cursor:pointer}
+.qbox{font-size:1.5rem;font-weight:700;line-height:1.3;text-align:center;margin:6px 0 14px}
+.opt{display:block;width:100%;text-align:left;font:inherit;font-weight:600;color:var(--text);background:var(--card);
+  border:2px solid var(--card-b);border-radius:14px;padding:14px;margin:8px 0;min-height:52px;cursor:pointer}
+.opt.ok{background:#1f8f4a;border-color:#7be0a2;color:#fff}
+.opt.bad{background:#b83a2e;border-color:#ff9d92;color:#fff}
+.opt[disabled]{cursor:default}
+.ans{font-size:1.4rem;font-weight:700;color:var(--accent);text-align:center;margin:10px 0}
+.tfrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px);transform:translateX(-50%);z-index:120;background:var(--accent);color:var(--on-accent);
+  padding:10px 18px;border-radius:14px;font-weight:700;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<main id="app">
+  <section class="view active" id="view-home">
+    <h1>🎄 Новогодний штаб</h1>
+    <div class="card countdown">
+      <div class="lbl" id="cd-label">ДО НОВОГО ГОДА</div>
+      <div class="cd-grid">
+        <div><b id="cd-d">0</b><small>дней</small></div>
+        <div><b id="cd-h">0</b><small>часов</small></div>
+        <div><b id="cd-m">0</b><small>минут</small></div>
+        <div><b id="cd-s">0</b><small>секунд</small></div>
+      </div>
+      <div class="next-ev" id="next-ev"></div>
+    </div>
+    <h2>Мои баллы</h2>
+    <div class="card" id="home-profile"></div>
+    <h2>Игры</h2>
+    <div class="games" id="home-games"></div>
+  </section>
+
+  <section class="view" id="view-admin">
+    <button class="btn ghost back" id="admin-back">← Назад</button>
+    <h1>👑 Админка</h1>
+    <div id="admin-body"></div>
+  </section>
+
+  <section class="view" id="view-game">
+    <button class="btn ghost back" id="game-back">← Назад</button>
+    <h1 id="game-title"></h1>
+    <div id="game-body"></div>
+  </section>
+
+  <section class="view" id="view-schedule">
+    <h1>Расписание</h1>
+    <div id="sched-list"></div>
+    <div class="center" id="sched-admin" hidden><button class="btn" id="btn-ev-add">＋ Добавить событие</button></div>
+  </section>
+
+  <section class="view" id="view-rating">
+    <h1>Рейтинг</h1>
+    <div id="rating-list"></div>
+    <div id="rating-teams"></div>
+  </section>
+
+  <section class="view" id="view-settings">
+    <h1 id="set-title">Настройки</h1>
+    <div class="card" id="set-profile"></div>
+    <h2>Приложение</h2>
+    <div class="muted" id="sync-status" style="font-size:.85rem;margin:-6px 0 8px"></div>
+    <div class="card">
+      <div class="row"><span>❄️ Снег на экране</span>
+        <label class="switch"><input type="checkbox" id="opt-snow"><span></span></label></div>
+      <div class="row"><span>🔊 Звуки и хлопушки</span>
+        <label class="switch"><input type="checkbox" id="opt-sound"><span></span></label></div>
+      <div class="row"><span>🔔 Уведомления о расписании</span>
+        <label class="switch"><input type="checkbox" id="opt-notif"><span></span></label></div>
+      <div class="muted" id="notif-hint" style="font-size:.85rem"></div>
+      <div class="row"><span>🎨 Тема</span>
+        <button class="btn ghost" id="btn-theme">Сменить тему</button></div>
+    </div>
+    <div id="set-admin-wrap" hidden>
+      <h2>👑 Режим админа</h2>
+      <div class="card" id="set-admin"></div>
+    </div>
+    <div class="row" style="justify-content:center"><button class="btn ghost" id="btn-switch-player">Это не я — сменить игрока</button></div>
+    <div class="row" style="justify-content:center" id="admin-in-row"><button class="btn ghost sm" id="btn-admin-in" style="opacity:.45">Режим админа</button></div>
+  </section>
+</main>
+
+<nav><div class="in">
+  <button data-tab="home" class="active"><span class="ic">🏠</span>Главная</button>
+  <button data-tab="schedule"><span class="ic">🗓️</span>Расписание</button>
+  <button data-tab="rating"><span class="ic">🏆</span>Рейтинг</button>
+  <button data-tab="settings"><span class="ic">⚙️</span>Настройки</button>
+</div></nav>
+
+<script src="firebase-config.js"></script>
+<script>
+"use strict";
+/* =====================================================================
+   ДАННЫЕ
+   prefs — настройки ЭТОГО телефона (кто я, тема, снег, режим админа). Не синхронизируются.
+   Store — ОБЩИЕ данные семьи (игроки, баллы, расписание, задания, мета).
+           Все изменения идут через Store.update(fn). Хранилище подключается через
+           Backend {load, save, subscribe}; сейчас localStorage, на шаге 15 — Firebase.
+   ===================================================================== */
+const prefs = {
+  get(k, d){ try{ const v = localStorage.getItem("nyhq."+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem("nyhq."+k, JSON.stringify(v)); }catch(e){} }
+};
+
+const GAMES = [
+  {id:"crocodile",    name:"Крокодил",         icon:"🐊", kind:"wheel"},
+  {id:"quiz",         name:"Викторина",        icon:"🧠", kind:"quiz"},
+  {id:"riddles",      name:"Загадки",          icon:"🧩", kind:"riddles"},
+  {id:"forfeits",     name:"Фанты",            icon:"🎁", kind:"wheel"},
+  {id:"whoami",       name:"Кто я?",           icon:"🎭", kind:"wheel"},
+  {id:"flip",         name:"Перевёртыши",      icon:"🔄", kind:"wheel"},
+  {id:"chimes",       name:"Новогодние куранты", icon:"🔔", kind:"chimes"},
+  {id:"toast",        name:"Тост-конструктор", icon:"🥂", kind:"wheel"},
+  {id:"truefalse",    name:"Правда или вымысел", icon:"🤥", kind:"truefalse"},
+  {id:"associations", name:"Ассоциации за 10 секунд", icon:"⚡", kind:"wheel"}
+];
+const gameById = id => GAMES.find(g => g.id === id);
+
+const Backend = {
+  KEY: "nyhq.shared",
+  load(){ try{ return JSON.parse(localStorage.getItem(this.KEY)); }catch(e){ return null; } },
+  save(state){ try{ localStorage.setItem(this.KEY, JSON.stringify(state)); }catch(e){} },
+  // уведомляет, когда данные изменил кто-то другой (другая вкладка; позже — другой телефон)
+  subscribe(cb){ addEventListener("storage", e => { if(e.key === this.KEY) cb(this.load()); }); }
+};
+
+function defaultState(){
+  return {
+    version: 1,
+    meta: {
+      pin: "2026",
+      teams: [ {id:"snow", name:"Снежинки", icon:"❄️"}, {id:"tangerine", name:"Мандарины", icon:"🍊"} ]
+    },
+    players: {
+      mama:   {id:"mama",   name:"Мама",   avatar:"🤶", team:"solo"},
+      papa:   {id:"papa",   name:"Папа",   avatar:"🎅", team:"solo"},
+      seryozha:{id:"seryozha", name:"Сережа", avatar:"⛄", team:"solo"},
+      masha:  {id:"masha",  name:"Маша",   avatar:"🦌", team:"solo"}
+    },
+    scores: {},                       // scores[playerId][gameId] = очки
+    schedule: [                       // time — "HH:MM" сегодняшнего вечера, date — необязательная "YYYY-MM-DD"
+      {id:"s1", time:"21:00", title:"Крокодил",  game:"crocodile"},
+      {id:"s2", time:"22:00", title:"Викторина", game:"quiz"},
+      {id:"s3", time:"23:55", title:"Речь",      game:null}
+    ],
+    content: {}                       // content[gameId] = [задания] — заполняется на шаге 8
+  };
+}
+
+const Sync = { out(){}, status: "local" };   // заполняется ниже (синхронизация через общую базу страницы)
+
+const Store = (() => {
+  let state = Backend.load() || defaultState();
+  const subs = new Set();
+  const notify = () => subs.forEach(f => f(state));
+  Backend.subscribe(s => { if(s){ state = s; notify(); } });
+  Backend.save(state);
+  return {
+    get: () => state,
+    update(fn){ fn(state); Backend.save(state); Sync.out(state); notify(); },
+    replace(s){ state = s; Backend.save(state); notify(); },          // пришло из общей базы
+    subscribe(f){ subs.add(f); return () => subs.delete(f); }
+  };
+})();
+
+const Scores = {
+  game(pid, gid){ return (Store.get().scores[pid] || {})[gid] || 0; },
+  total(pid){ return Object.values(Store.get().scores[pid] || {}).reduce((a,b) => a+b, 0); },
+  add(pid, gid, pts){ Store.update(s => { const p = s.scores[pid] = s.scores[pid] || {}; p[gid] = (p[gid]||0) + pts; }); }
+};
+
+const Me = {
+  id: () => prefs.get("me", null),
+  player(){ return Store.get().players[this.id()] || null; },
+  set(id){ prefs.set("me", id); }
+};
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $ = id => document.getElementById(id);
+
+/* ---------- маршрутизация: вкладки и страницы игр ---------- */
+const TABS = ["home","schedule","rating","settings"];
+function setView(id){
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-"+id));
+  window.scrollTo(0,0);
+}
+function showTab(name){
+  if(!TABS.includes(name)) name = "home";
+  setView(name);
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+  if(location.hash !== "#"+name) history.replaceState(null,"","#"+name);
+}
+function showGame(id){
+  const g = gameById(id);
+  if(!g) return showTab("home");
+  $("game-title").textContent = g.icon + " " + g.name;
+  setView("game");
+  renderGame(id);
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === "home"));
+}
+function route(){
+  const h = location.hash.slice(1);
+  if(h === "admin" && Admin.on()){ setView("admin"); renderAdmin(); document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.tab === "settings")); return; }
+  h.startsWith("game/") ? showGame(h.slice(5)) : showTab(h === "admin" ? "settings" : h);
+}
+document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+$("game-back").addEventListener("click", () => history.length > 1 ? history.back() : showTab("home"));
+window.addEventListener("hashchange", route);
+
+/* ---------- главная ---------- */
+function nextYearTarget(now = new Date()){ return new Date(now.getFullYear()+1, 0, 1, 0, 0, 0); }
+
+function scheduleTime(ev, now = new Date()){
+  const [h, m] = ev.time.split(":").map(Number);
+  const d = ev.date ? new Date(ev.date + "T00:00:00") : new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+function nextEvent(now = new Date()){
+  return Store.get().schedule.map(ev => ({ev, at: scheduleTime(ev, now)}))
+    .filter(x => x.at > now).sort((a,b) => a.at - b.at)[0] || null;
+}
+
+function tickTimer(){
+  const now = new Date();
+  const isJan1 = now.getMonth() === 0 && now.getDate() === 1;
+  if(isJan1){
+    $("cd-label").textContent = "🎉 С НОВЫМ ГОДОМ! 🎉";
+    ["d","h","m","s"].forEach(k => $("cd-"+k).textContent = "0");
+  } else {
+    let diff = Math.max(0, Math.floor((nextYearTarget(now) - now) / 1000));
+    $("cd-label").textContent = "ДО НОВОГО ГОДА";
+    const set = (k, v) => { const el = $("cd-"+k); const t = String(v); if(el.textContent !== t) el.textContent = t; };
+    set("d", Math.floor(diff/86400)); diff %= 86400;
+    set("h", Math.floor(diff/3600)); diff %= 3600;
+    set("m", Math.floor(diff/60)); set("s", diff % 60);
+  }
+  const ne = nextEvent(now);
+  $("next-ev").innerHTML = ne
+    ? `Ближайшее: <b>${esc(ne.ev.time)}</b> — ${esc(ne.ev.title)}`
+    : `<span class="muted">Ближайших событий в расписании нет</span>`;
+}
+
+function avatarHTML(p){
+  return p.photo ? `<span class="ava"><img src="${esc(p.photo)}" alt=""></span>` : `<span class="ava">${esc(p.avatar || "🙂")}</span>`;
+}
+function teamName(p){
+  if(!p.team || p.team === "solo") return "Играю сам за себя";
+  const t = Store.get().meta.teams.find(t => t.id === p.team);
+  return t ? `${t.icon} ${t.name}` : "Играю сам за себя";
+}
+
+function renderHome(){
+  const p = Me.player();
+  if(p){
+    $("home-profile").innerHTML = `
+      <div class="profile">${avatarHTML(p)}
+        <div><div class="nm">${esc(p.name)}</div><div class="tm">${esc(teamName(p))}</div></div>
+        <div class="tot"><b>${Scores.total(p.id)}</b><small>всего баллов</small></div>
+      </div>
+      <div class="chips">${GAMES.map(g =>
+        `<div class="chip">${g.icon} ${esc(g.name)}<b>${Scores.game(p.id, g.id)}</b></div>`).join("")}</div>`;
+  } else {
+    $("home-profile").innerHTML = `<button class="btn" id="pick-me">Выбрать, кто ты</button>`;
+    $("pick-me").onclick = askWhoAmI;
+  }
+  $("home-games").innerHTML = GAMES.map(g =>
+    `<button class="card game" data-game="${g.id}"><span class="gi">${g.icon}</span><span class="gn">${esc(g.name)}</span></button>`).join("");
+  tickTimer();
+}
+$("home-games").addEventListener("click", e => {
+  const b = e.target.closest("[data-game]");
+  if(b) location.hash = "game/" + b.dataset.game;
+});
+
+/* ---------- «Кто ты?» при первом запуске ---------- */
+function askWhoAmI(){
+  if(document.querySelector(".modal")) return;
+  const players = Object.values(Store.get().players);
+  const m = document.createElement("div");
+  m.className = "modal";
+  m.innerHTML = `<div class="box"><h2>Кто ты?</h2><div class="pick">${
+    players.map(p => `<button class="btn" data-pid="${esc(p.id)}">${esc(p.avatar||"🙂")} ${esc(p.name)}</button>`).join("")
+  }</div></div>`;
+  m.addEventListener("click", e => {
+    const b = e.target.closest("[data-pid]");
+    if(!b) return;
+    Me.set(b.dataset.pid); m.remove(); renderHome(); renderSettings();
+  });
+  document.body.appendChild(m);
+}
+
+Store.subscribe(renderHome);
+setInterval(tickTimer, 1000);
+
+/* ---------- тема ---------- */
+function applyTheme(t){
+  document.documentElement.dataset.ny = t;
+  document.querySelector('meta[name=theme-color]').content = t !== "snow" ? "#0b1a3a" : "#eaf3ff";
+}
+applyTheme(prefs.get("theme","night"));
+document.getElementById("btn-theme").addEventListener("click", () => {
+  const t = document.documentElement.dataset.ny === "snow" ? "night" : "snow";
+  prefs.set("theme", t); applyTheme(t);
+});
+
+/* ---------- снег (Canvas, ~60 частиц, останавливается когда скрыт/выключен) ---------- */
+const Snow = (() => {
+  const cv = document.getElementById("snow"), ctx = cv.getContext("2d");
+  let flakes = [], w = 0, h = 0, raf = 0, on = false, last = 0;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function resize(){
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = innerWidth; h = innerHeight;
+    cv.width = w*dpr; cv.height = h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n = Math.round(Math.min(70, w*h/12000));
+    while(flakes.length < n) flakes.push(make(true));
+    flakes.length = n;
+  }
+  function make(anywhere){
+    return { x:Math.random()*w, y:anywhere ? Math.random()*h : -10,
+             r:0.8+Math.random()*1.6, v:18+Math.random()*34, ph:Math.random()*6.28, sw:6+Math.random()*14 };
+  }
+  function frame(t){
+    if(!on) return;
+    const dt = Math.min((t-last)/1000 || 0.016, 0.05); last = t;
+    ctx.clearRect(0,0,w,h);
+    // тёмная тема — белые снежинки, светлая — голубые
+    ctx.fillStyle = document.documentElement.dataset.ny === "snow" ? "rgba(70,150,235,.9)" : "rgba(255,255,255,.9)";
+    for(const f of flakes){
+      f.y += f.v*dt; f.ph += dt;
+      const x = f.x + Math.sin(f.ph)*f.sw;
+      if(f.y > h+10){ Object.assign(f, make(false), {x:Math.random()*w}); }
+      ctx.beginPath(); ctx.arc(x, f.y, f.r, 0, 6.283); ctx.fill();
+    }
+    raf = requestAnimationFrame(frame);
+  }
+  function start(){ if(on || reduce) return; on = true; last = performance.now(); resize(); raf = requestAnimationFrame(frame); }
+  function stop(){ on = false; cancelAnimationFrame(raf); ctx.clearRect(0,0,w,h); }
+  addEventListener("resize", () => on && resize());
+  document.addEventListener("visibilitychange", () => {
+    if(document.hidden){ cancelAnimationFrame(raf); } else if(on){ last = performance.now(); raf = requestAnimationFrame(frame); }
+  });
+  return { start, stop, set(v){ v ? start() : stop(); } };
+})();
+
+const optSnow = document.getElementById("opt-snow");
+optSnow.checked = prefs.get("snow", true);
+Snow.set(optSnow.checked);
+optSnow.addEventListener("change", () => { prefs.set("snow", optSnow.checked); Snow.set(optSnow.checked); });
+
+/* =====================================================================
+   НАСТРОЙКИ, РОЛИ (шаг 4)
+   Гость правит только свой профиль. Админ — игрок-ведущий: вход по PIN
+   (5 быстрых нажатий на заголовок «Настройки»), видит скрытые задания,
+   может «спрятать» их переключателем, чтобы не подглядывать.
+   ===================================================================== */
+const Admin = {
+  on:   () => prefs.get("admin", false) === true,
+  peek: () => Admin.on() && prefs.get("peek", true),   // показывать скрытое админу?
+  login(pin){ if(String(pin) === Store.get().meta.pin){ prefs.set("admin", true); return true; } return false; },
+  logout(){ prefs.set("admin", false); }
+};
+const AVATARS = ["🦌","🎅","🤶","⛄","🎄","🐧","❄️","🎁","⭐","🧝","🐻‍❄️","🍊","🔔","🦊","🐯","🐼"];
+
+function resizePhoto(file, size = 160){
+  return new Promise((ok, fail) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const c = document.createElement("canvas"); c.width = c.height = size;
+      const s = Math.min(img.width, img.height);
+      c.getContext("2d").drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url); ok(c.toDataURL("image/jpeg", .8));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); fail(); };
+    img.src = url;
+  });
+}
+
+function renderSettings(){
+  const p = Me.player();
+  const box = $("set-profile");
+  if(!(box.contains(document.activeElement) && document.activeElement.tagName === "INPUT")){
+    if(p){
+      const teams = Store.get().meta.teams;
+      box.innerHTML = `
+        <div class="profile">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div></div>
+        <label class="field"><span>Ник (имя рядом с баллами)</span>
+          <input class="input" id="in-name" maxlength="20" value="${esc(p.name)}"></label>
+        <div class="field"><span>Аватарка</span>
+          <div class="avs">${AVATARS.map(a => `<button data-ava="${esc(a)}" class="${!p.photo && p.avatar===a ? "sel":""}">${a}</button>`).join("")}</div>
+          <div class="btns">
+            <label class="btn ghost sm">📷 Загрузить фото<input type="file" accept="image/*" id="in-photo" hidden></label>
+            ${p.photo ? `<button class="btn ghost sm" id="btn-nophoto">Убрать фото</button>` : ""}
+          </div></div>
+        <label class="field"><span>Команда</span>
+          <select class="input" id="in-team">
+            <option value="solo">Играю сам за себя</option>
+            ${teams.map(t => `<option value="${esc(t.id)}" ${p.team===t.id?"selected":""}>${esc(t.icon)} ${esc(t.name)}</option>`).join("")}
+          </select></label>`;
+      if(!p.team || p.team === "solo") $("in-team").value = "solo";
+    } else {
+      box.innerHTML = `<button class="btn" id="btn-pick">Выбрать, кто ты</button>`;
+      $("btn-pick").onclick = askWhoAmI;
+    }
+  }
+  // админ
+  $("set-admin-wrap").hidden = !Admin.on();
+  $("admin-in-row").hidden = Admin.on();
+  if(Admin.on()){
+    $("set-admin").innerHTML = `
+      <div class="row"><span>Видеть скрытые задания (фанты и т.п.)</span>
+        <label class="switch"><input type="checkbox" id="opt-peek" ${prefs.get("peek",true)?"checked":""}><span></span></label></div>
+      <div class="muted" style="font-size:.85rem">Выключи, если сам играешь и не хочешь подглядывать.</div>
+      <div class="btns"><button class="btn sm" id="btn-open-admin">⚙️ Открыть админку</button>
+        <button class="btn ghost sm" id="btn-test-rem">🔔 Показать пробную табличку</button>
+        <button class="btn ghost sm" id="btn-admin-out">Выйти из режима админа</button></div>`;
+  }
+}
+
+$("set-profile").addEventListener("change", async e => {
+  const p = Me.player(); if(!p) return;
+  if(e.target.id === "in-name"){
+    const v = e.target.value.trim().slice(0,20);
+    if(v) Store.update(s => { s.players[p.id].name = v; }); else renderSettings();
+  } else if(e.target.id === "in-team"){
+    Store.update(s => { s.players[p.id].team = e.target.value; });
+  } else if(e.target.id === "in-photo" && e.target.files[0]){
+    try{ const url = await resizePhoto(e.target.files[0]); Store.update(s => { s.players[p.id].photo = url; }); }
+    catch(err){ toast("Не получилось открыть это фото"); }
+  }
+});
+$("set-profile").addEventListener("click", e => {
+  const p = Me.player(); if(!p) return;
+  const a = e.target.closest("[data-ava]");
+  if(a) Store.update(s => { s.players[p.id].avatar = a.dataset.ava; delete s.players[p.id].photo; });
+  if(e.target.closest("#btn-nophoto")) Store.update(s => { delete s.players[p.id].photo; });
+});
+
+$("set-admin").addEventListener("change", e => {
+  if(e.target.id === "opt-peek") prefs.set("peek", e.target.checked);
+});
+$("set-admin").addEventListener("click", e => {
+  if(e.target.closest("#btn-admin-out")){ Admin.logout(); renderSettings(); renderSchedule(); }
+});
+$("btn-switch-player").addEventListener("click", askWhoAmI);
+
+// звуки и уведомления (только запоминаем выбор; воспроизведение — шаг 10)
+const optSound = $("opt-sound"), optNotif = $("opt-notif"), notifHint = $("notif-hint");
+optSound.checked = prefs.get("sound", true);
+optSound.addEventListener("change", () => prefs.set("sound", optSound.checked));
+optNotif.checked = prefs.get("notif", false) && "Notification" in window && Notification.permission === "granted";
+optNotif.addEventListener("change", async () => {
+  notifHint.textContent = "";
+  if(!optNotif.checked){ prefs.set("notif", false); return; }
+  if(!("Notification" in window)){ optNotif.checked = false; notifHint.textContent = "Этот браузер не умеет уведомления. Напоминания будут показываться внутри приложения."; return; }
+  const r = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
+  if(r === "granted") prefs.set("notif", true);
+  else { optNotif.checked = false; prefs.set("notif", false); notifHint.textContent = "Уведомления запрещены в браузере. Напоминания будут показываться внутри приложения."; }
+});
+
+// вход админа: бледная кнопка внизу настроек (или 5 нажатий подряд на заголовок «Настройки»)
+function adminPrompt(){
+  if(Admin.on() || document.querySelector(".modal")) return;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box"><h2>PIN админа</h2>
+    <input class="input" id="in-pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+    <div class="muted" id="pin-err" style="min-height:1.4em;margin-top:6px"></div>
+    <div class="btns"><button class="btn" id="pin-ok">Войти</button><button class="btn ghost" id="pin-cancel">Отмена</button></div></div>`;
+  document.body.appendChild(m);
+  const inp = m.querySelector("#in-pin"); inp.focus();
+  const go = () => {
+    if(Admin.login(inp.value)){ m.remove(); renderSettings(); renderSchedule(); if($("view-game").classList.contains("active")) renderGame(G.gameId); }
+    else { m.querySelector("#pin-err").textContent = "Неверный PIN"; inp.select(); }
+  };
+  m.querySelector("#pin-ok").onclick = go;
+  m.querySelector("#pin-cancel").onclick = () => m.remove();
+  inp.addEventListener("keydown", e => { if(e.key === "Enter") go(); });
+}
+$("btn-admin-in").addEventListener("click", adminPrompt);
+(() => {
+  let taps = 0, timer = 0;
+  $("set-title").addEventListener("click", () => {
+    taps++; clearTimeout(timer); timer = setTimeout(() => taps = 0, 1500);
+    if(taps >= 5){ taps = 0; adminPrompt(); }
+  });
+})();
+
+Store.subscribe(renderSettings);
+renderSettings();
+
+/* =====================================================================
+   ЗВУК (WebAudio, без файлов)
+   ===================================================================== */
+const Sound = (() => {
+  let ac = null;
+  const ok = () => prefs.get("sound", true);
+  function ctx(){
+    if(!ac){ try{ ac = new (window.AudioContext || window.webkitAudioContext)(); }catch(e){ return null; } }
+    if(ac.state === "suspended") ac.resume();
+    return ac;
+  }
+  function tone(freq, dur, type = "square", vol = .08, when = 0){
+    if(!ok()) return; const a = ctx(); if(!a) return;
+    const o = a.createOscillator(), g = a.createGain(), t = a.currentTime + when;
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+    o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + .02);
+  }
+  return {
+    unlock: ctx,
+    tick: () => tone(900 + Math.random()*150, .04, "square", .05),
+    beep: () => { tone(880, .15, "sine", .15); tone(880, .15, "sine", .15, .25); tone(1175, .3, "sine", .15, .5); },
+    ding: () => { tone(1046, .25, "triangle", .15); tone(1568, .4, "triangle", .12, .12); },
+    flip: () => { tone(330, .12, "triangle", .12); tone(660, .2, "triangle", .12, .1); },
+    bad: () => { tone(220, .25, "sawtooth", .08); tone(160, .35, "sawtooth", .08, .2); },
+    pop: () => { tone(300, .08, "square", .12); tone(120, .15, "sawtooth", .1, .03); },
+    chime: (n = 3) => { for(let i = 0; i < n; i++){ tone(523, 1.2, "sine", .16, i*.9); tone(1046, .9, "sine", .06, i*.9); } }
+  };
+})();
+
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+
+/* =====================================================================
+   ЗАДАНИЯ. Банк игры = Store.content[gameId] (правится админом, шаг 11)
+   либо стартовая база SEED (шаг 8 расширит до 10–15 на игру).
+   Элемент: {id, text, sec?}. «Использовано» — Store.used[gameId] = [id…].
+   ===================================================================== */
+const SEED = {
+  crocodile: [
+    "Дед Мороз застрял в дымоходе","Снеговик тает на солнце","Ёлка во время урагана","Салат оливье",
+    "Снегурочка опаздывает на утренник","Пингвин на льдине","Хлопушка с конфетти","Новогодний салют",
+    "Олень Рудольф с красным носом","Катание на коньках","Лепка снеговика","Бенгальский огонь",
+    "Чистим мандарин","Куранты бьют двенадцать"
+  ].map((t,i) => ({id:"cr"+(i+1), text:t, sec:60})),
+  forfeits: [
+    "Станцуй танец маленьких утят","Расскажи стих, стоя на одной ноге","Спой «В лесу родилась ёлочка» голосом оперной певицы",
+    "Изобрази пингвина и пройди по комнате","Скажи тост, не используя буквы «а» и «о»","Нарисуй снеговика с закрытыми глазами",
+    "Сделай комплимент каждому за столом","Расскажи анекдот с серьёзным лицом","Прокукарекай трижды и поклонись",
+    "Изобрази, как Дед Мороз ищет потерянный мешок","Сделай селфи с самой смешной рожицей","Пройди как краб от стола до двери"
+  ].map((t,i) => ({id:"fo"+(i+1), text:t})),
+  whoami: [
+    "Дед Мороз","Снегурочка","Гринч","Олень Рудольф","Снеговик Олаф","Кевин из «Один дома»","Санта-Клаус","Эльза из «Холодного сердца»",
+    "Золушка","Баба Яга","Кощей Бессмертный","Карлсон","Чебурашка","Винни-Пух","Мандарин","Ёлочная игрушка-шар",
+    "Шерлок Холмс","Пеппи Длинныйчулок","Человек-паук","Микки Маус","Пиноккио","Мальвина","Незнайка","Колобок",
+    "Фея Динь-Динь","Карабас-Барабас","Шапокляк","Волк из «Ну, погоди!»","Кот Матроскин","Дядя Фёдор","Новогодний подарок","Бенгальский огонь"
+  ].map((t,i) => ({id:"wh"+(i+1), text:t})),
+  flip: [
+    ["Вечером ехало солнце","Утром шёл дождь"],
+    ["Жарким летом злой ветер растопил лёд","Холодной зимой добрый ветер заморозил воду"],
+    ["Днём громко смеялся старый мальчик","Ночью тихо плакала молодая девочка"],
+    ["Медленно упал вниз тяжёлый шар","Быстро взлетел вверх лёгкий шарик"],
+    ["Утром холодный чай выпил сытый кот","Вечером горячий кофе съел голодный пёс"],
+    ["Зима пришла, и все надели шубы","Лето пришло, и все сняли шубы"],
+    ["Первый гость пришёл рано и ушёл поздно","Последний гость пришёл поздно и ушёл рано"],
+    ["Новый год закончился, и все пошли спать","Старый год начался, и все проснулись"],
+    ["Тихо закрылась маленькая дверь в светлой комнате","Громко открылась большая дверь в тёмной комнате"],
+    ["Добрый великан медленно шёл по тонкому льду","Злой карлик быстро бежал по толстой земле"],
+    ["В полночь друзья расстались и загрустили","В полдень враги встретились и обрадовались"]
+  ].map((p,i) => ({id:"fl"+(i+1), text:p[0], answer:p[1]})),
+  toast: [
+    "ёлка, мандарин, мечта","снег, семья, чудо","подарок, смех, звезда","салют, тепло, друзья","часы, желание, здоровье",
+    "шарик, конфетти, счастье","гирлянда, улыбка, удача","сугроб, пельмени, любовь","хлопушка, путешествие, радость",
+    "бенгальский огонь, дом, мир","оливье, мороз, дружба","звон бокалов, надежда, новые планы"
+  ].map((t,i) => ({id:"to"+(i+1), text:"Тост со словами: "+t})),
+  associations: [
+    "Зима","Подарок","Ёлка","Праздник","Мандарин","Снег","Дед Мороз","Каникулы","Салют","Семья","Гирлянда","Холод"
+  ].map((t,i) => ({id:"as"+(i+1), text:"Назови 5 ассоциаций со словом «"+t+"»", sec:10})),
+  riddles: [
+    ["Зимой и летом одним цветом. Что это?","Ёлка"],
+    ["Без рук, без ног, а рисует. Что это?","Мороз"],
+    ["Не лает, не кусает, а в дом не пускает. Что это?","Замок"],
+    ["Что можно увидеть с закрытыми глазами?","Сон"],
+    ["Белое одеяло всю землю укрыло. Что это?","Снег"],
+    ["Растёт вниз головой, а весной плачет. Что это?","Сосулька"],
+    ["Не снег и не лёд, а серебром деревья уберёт. Что это?","Иней"],
+    ["Кто круглый год ходит босиком, а зимой спит в берлоге?","Медведь"],
+    ["Круглый, оранжевый, пахнет на всю комнату, а под кожурой дольки. Что это?","Мандарин"],
+    ["Что идёт, но никогда не приходит?","Время"],
+    ["Чем больше из неё берёшь, тем больше она становится. Что это?","Яма"],
+    ["Двенадцать братьев друг за другом ходят, друг друга не обходят. Что это?","Месяцы"]
+  ].map((p,i) => ({id:"ri"+(i+1), text:p[0], answer:p[1]})),
+  quiz: [
+    ["В какой стране появилась традиция наряжать ёлку?",["Германия","Франция","Россия","Китай"],0],
+    ["Сколько оленей в упряжке Санта-Клауса, не считая Рудольфа?",["6","8","9","12"],1],
+    ["Как зовут внучку Деда Мороза?",["Метелица","Снегурочка","Зимушка","Вьюга"],1],
+    ["Какой фрукт в России больше всего ассоциируется с Новым годом?",["Яблоко","Банан","Мандарин","Арбуз"],2],
+    ["Что бьёт 12 раз в новогоднюю ночь?",["Куранты","Барабан","Церковный колокол","Хлопушка"],0],
+    ["Какой город считается родиной Деда Мороза в России?",["Великий Новгород","Великий Устюг","Вологда","Кострома"],1],
+    ["Сколько цветов у радуги?",["5","6","7","8"],2],
+    ["Как называется новогодний салат с картофелем, горошком и колбасой?",["Мимоза","Оливье","Цезарь","Греческий"],1],
+    ["Какая планета ближе всего к Солнцу?",["Венера","Меркурий","Марс","Земля"],1],
+    ["Какой зверь не впадает в зимнюю спячку?",["Медведь","Ёж","Волк","Барсук"],2],
+    ["Что обычно вставляют снеговику вместо носа?",["Морковку","Яблоко","Огурец","Грушу"],0],
+    ["Как зовут мальчика из фильма «Один дома»?",["Гарри","Кевин","Томас","Билли"],1]
+  ].map((p,i) => ({id:"qz"+(i+1), text:p[0], options:p[1], correct:p[2]})),
+  truefalse: [
+    ["Куранты на Спасской башне бьют 12 раз в новогоднюю ночь.",true,"Да, по одному удару на каждый час полуночи."],
+    ["У снежинки обычно шесть лучей.",true,"Кристаллы льда растут в форме шестиугольника."],
+    ["Мандарины родом из Африки.",false,"Их родина — Китай и Юго-Восточная Азия."],
+    ["По российской традиции Дед Мороз живёт в Великом Устюге.",true,"Да, там находится его резиденция."],
+    ["Шампанское названо в честь французской провинции Шампань.",true,"Настоящее шампанское производят именно там."],
+    ["Пингвины живут на Северном полюсе.",false,"Пингвины живут в южном полушарии, в том числе в Антарктиде."],
+    ["Лёд легче воды.",true,"Поэтому лёд плавает на поверхности."],
+    ["В России Новый год всегда праздновали 1 января.",false,"До 1700 года год начинали 1 сентября, а 1 января назначил Пётр I."],
+    ["Салат оливье придумали в России.",true,"Его создал в Москве повар Люсьен Оливье в 1860-х годах."],
+    ["В Австралии Новый год встречают летом.",true,"Австралия в южном полушарии, там в январе лето."],
+    ["Северное сияние можно увидеть на экваторе.",false,"Его видно возле полюсов, в высоких широтах."],
+    ["Мёд практически не портится.",true,"В нём очень мало воды, поэтому бактерии в нём не живут."]
+  ].map((p,i) => ({id:"tf"+(i+1), text:p[0], answer:p[1], explain:p[2]})),
+  chimes: [
+    ["Загадай желание и запиши его на бумажке",60],
+    ["Обними того, кто сидит рядом",20],
+    ["Скажи самый тёплый тост за семью",60],
+    ["Каждый называет одно доброе событие уходящего года",60],
+    ["Сфотографируйтесь всей семьёй",60],
+    ["Налейте бокалы и приготовьтесь загадывать желание",60],
+    ["Скажи «С Новым годом!» на трёх разных языках",30],
+    ["Пожелай каждому за столом по одному доброму слову",60],
+    ["Все вместе громко отсчитайте последние 10 секунд",15],
+    ["Поздравь по телефону того, кого нет рядом",60]
+  ].map((p,i) => ({id:"ch"+(i+1), text:p[0], sec:p[1]}))
+};
+const Bank = {
+  items(gid){ const c = Store.get().content[gid]; return Array.isArray(c) ? c : (SEED[gid] || []); },
+  used(gid){ return (Store.get().used || {})[gid] || []; },
+  markUsed(gid, id){ if(id === "custom") return; Store.update(s => { s.used = s.used || {}; const u = s.used[gid] = s.used[gid] || []; if(!u.includes(id)) u.push(id); }); },
+  resetUsed(gid){ Store.update(s => { s.used = s.used || {}; s.used[gid] = []; }); },
+  pick(gid){
+    let free = this.items(gid).filter(i => !this.used(gid).includes(i.id));
+    let reset = false;
+    if(!free.length){ this.resetUsed(gid); free = this.items(gid); reset = true; }
+    if(!free.length) return null;
+    return { item: free[Math.floor(Math.random()*free.length)], reset };
+  }
+};
+
+/* ---------- очередь ---------- */
+const Turn = {
+  playerIds: () => Object.keys(Store.get().players),
+  current(gid){
+    const ids = this.playerIds(), t = (Store.get().turns || {})[gid];
+    return Store.get().players[ids.includes(t) ? t : ids[0]];
+  },
+  next(gid){
+    const ids = this.playerIds(), cur = this.current(gid);
+    const nx = ids[(ids.indexOf(cur.id) + 1) % ids.length];
+    Store.update(s => { s.turns = s.turns || {}; s.turns[gid] = nx; });
+  }
+};
+
+/* =====================================================================
+   КОЛЕСО ФОРТУНЫ (тип А)
+   Результат выбирается ДО вращения; колесо плавно доезжает до нужного сектора.
+   ===================================================================== */
+const WHEEL_COLORS = ["#e63946","#f4a261","#e9c46a","#2a9d8f","#457b9d","#9b5de5","#f15bb5","#00bbf9"];
+const WHEEL_MAX = 12;   // максимум секторов на колесе; выполненные убираются, на их место встают ещё не выпадавшие
+const G = { gameId: null, spinning: false, cardOpen: false, angle: 0, manual: false, q: {}, wheel: {}, prev: {}, seen: {} };
+const mod = (a, n) => ((a % n) + n) % n;
+const sectorColor = (i, n) => {
+  let c = WHEEL_COLORS[i % WHEEL_COLORS.length];
+  if(n > 1 && i === n-1 && c === WHEEL_COLORS[0]) c = WHEEL_COLORS[3];   // последний не сливается с первым
+  return c;
+};
+
+// задания, которые сейчас лежат на колесе (каждое — свой сектор)
+function wheelItems(gid){
+  const used = Bank.used(gid);
+  const unused = Bank.items(gid).filter(i => !used.includes(i.id));
+  let cur = (G.wheel[gid] || []).map(id => unused.find(i => i.id === id)).filter(Boolean);
+  const want = Math.min((RULES[gid] && RULES[gid].max) || WHEEL_MAX, unused.length);
+  if(cur.length < want){
+    // сперва те, что не были на колесе в прошлом раунде
+    const prev = G.prev[gid] || [], pool = unused.filter(i => !cur.some(c => c.id === i.id));
+    const rest = shuffle(pool.filter(i => !prev.includes(i.id))).concat(shuffle(pool.filter(i => prev.includes(i.id))));
+    cur = cur.concat(rest.slice(0, want - cur.length));
+  }
+  G.wheel[gid] = cur.map(i => i.id);
+  return cur;
+}
+
+function drawWheel(cv, label, size, n){
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  cv.width = cv.height = size*dpr; cv.style.width = cv.style.height = size+"px";
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0);
+  const c = size/2, R = c - 3, a = Math.PI*2/n;
+  for(let i = 0; i < n; i++){
+    ctx.beginPath(); ctx.moveTo(c,c); ctx.arc(c,c,R,i*a,(i+1)*a); ctx.closePath();
+    ctx.fillStyle = sectorColor(i, n); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.save(); ctx.translate(c,c); ctx.rotate((i+.5)*a);
+    ctx.textAlign = "right"; ctx.textBaseline = "middle";
+    let fs = size*.062; ctx.font = `800 ${fs}px system-ui,sans-serif`;
+    const maxW = R*.62; const w = ctx.measureText(label).width;
+    if(w > maxW){ fs = fs*maxW/w; ctx.font = `800 ${fs}px system-ui,sans-serif`; }
+    ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.strokeText(label, R-14, 0);
+    ctx.fillStyle = "#fff"; ctx.fillText(label, R-14, 0);
+    ctx.restore();
+  }
+}
+
+const sectorAt = (angle, n) => Math.floor(mod(-90 - angle, 360) / (360/n));
+
+function spinTo(cv, sector, n, done){
+  const a = 360/n, jitter = (Math.random()-.5)*.7;
+  const target = -90 - (sector + .5 + jitter)*a;
+  const delta = mod(target - G.angle, 360) + 360*(5 + Math.floor(Math.random()*3));
+  const from = G.angle, T = 4800 + Math.random()*800, t0 = performance.now();
+  let lastSec = sectorAt(from, n);
+  G.spinning = true;
+  (function step(now){
+    const k = Math.min(1, (now - t0)/T), e = 1 - Math.pow(1-k, 4);
+    G.angle = from + delta*e;
+    cv.style.transform = `rotate(${G.angle}deg)`;
+    const s = sectorAt(G.angle, n); if(s !== lastSec){ lastSec = s; Sound.tick(); }
+    if(k < 1) requestAnimationFrame(step);
+    else { G.spinning = false; G.angle = mod(G.angle, 360); cv.style.transform = `rotate(${G.angle}deg)`; done(); }
+  })(t0);
+}
+
+/* ---------- страница игры ---------- */
+function renderGame(id){
+  G.gameId = id;
+  if(G.spinning || G.cardOpen) return;
+  const g = gameById(id), body = $("game-body");
+  if(g.kind === "quiz" || g.kind === "riddles" || g.kind === "truefalse") return renderQA(g);
+  if(g.kind === "chimes") return renderChimes(g);
+  if(g.kind !== "wheel") return;
+  const cur = Turn.current(id), bank = Bank.items(id), used = Bank.used(id);
+  const items = wheelItems(id), left = bank.length - used.filter(u => bank.some(b => b.id === u)).length;
+  const manualBlock = id === "whoami" ? `
+      <div class="card"><div class="row"><span>Загадать персонажа вручную</span>
+        <label class="switch"><input type="checkbox" id="opt-manual" ${G.manual?"checked":""}><span></span></label></div>
+        ${G.manual ? `
+          <label class="field"><span>Впиши своего персонажа</span><input class="input" id="in-manual" maxlength="40" placeholder="Например: Бабушка Маши"></label>
+          <label class="field"><span>…или выбери из списка (в каждом раунде новый список)</span><select class="input" id="sel-manual">
+            <option value="">— не выбирать —</option>
+            ${items.map(i => `<option value="${esc(i.id)}">${esc(i.text)}</option>`).join("")}</select></label>
+          <div class="btns"><button class="btn" id="btn-manual">Показать карточку</button></div>` : ""}
+      </div>` : "";
+  if(id === "whoami" && G.manual && items.length) G.seen[id] = true;   // список показали — эти персонажи «засвечены»
+  body.innerHTML = `
+    <div class="turn">Очередь: <b>${esc(cur.avatar||"🙂")} ${esc(cur.name)}</b>
+      <button class="linkbtn" id="btn-pass">передать ход</button></div>
+    ${items.length ? `
+      <div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel"></canvas><div class="hub">🎄</div></div>
+      <div class="center muted" style="font-size:.9rem">Осталось заданий: ${left}</div>
+      <div class="center"><button class="btn big" id="btn-spin">🎡 Крутить</button></div>`
+    : `<div class="card center"><div style="font-size:1.2rem;margin-bottom:10px">🎉 Все задания в этой игре выполнены!</div>
+        <button class="btn" id="btn-reset">Начать заново</button></div>`}
+    ${manualBlock}
+    ${Admin.peek() ? `<details class="peek"><summary>👑 Все задания этой игры (видно только админу)</summary>
+      <ol>${bank.map(i => `<li class="${used.includes(i.id)?"used":""}">${esc(i.text)}</li>`).join("")}</ol></details>` : ""}`;
+  if(items.length){
+    const cv = $("wheel");
+    drawWheel(cv, g.name, Math.min(Math.max(innerWidth - 56, 200), 340), items.length);
+    cv.style.transform = `rotate(${G.angle}deg)`;
+  }
+}
+
+function spin(){
+  if(G.spinning || G.cardOpen) return;
+  Sound.unlock();
+  const id = G.gameId, items = wheelItems(id);
+  if(!items.length){ toast("В этой игре нет заданий"); return; }
+  $("btn-spin").disabled = true;
+  const sector = Math.floor(Math.random()*items.length), item = items[sector];
+  spinTo($("wheel"), sector, items.length, () => { Sound.ding(); reveal(id, item, sector); });
+}
+
+/* Кто видит карточку (пока без синхронизации между телефонами — «экран-заглушка»):
+   performer — только исполнитель (Крокодил, Фанты); others — все, КРОМЕ того, чья очередь (Кто я?);
+   all — все (Перевёртыши, Тосты, Ассоциации). winner — очки получает тот, кого выберут. */
+const RULES = {
+  crocodile: {who:"performer"},
+  forfeits:  {who:"performer"},
+  whoami:    {who:"others", done:"🎉 Угадал(а)! (+1)", skip:"Сдаюсь", fresh:true, max:6},
+  flip:      {who:"all", winner:true},
+  toast:     {who:"all"},
+  associations: {who:"all"}
+};
+function reveal(gid, item, sector){
+  const r = RULES[gid] || {who:"all"}, turn = Turn.current(gid);
+  let msg = "";
+  if(r.who === "performer" && Me.id() !== turn.id)
+    msg = `🤫 Это задание для: <b>${esc(turn.name)}</b>.<br>Передай телефон — остальные не смотрят!`;
+  if(r.who === "others")
+    msg = `🙈 Отгадывает: <b>${esc(turn.name)}</b>.<br>${esc(turn.name)}, отвернись! Остальные смотрят на экран.`;
+  if(!msg) return showCard(gid, item, sector);
+  G.cardOpen = true;
+  const w = document.createElement("div"); w.className = "flipwrap";
+  w.innerHTML = `<div class="card" style="text-align:center;max-width:380px;font-size:1.25rem;background:var(--bg-1)">
+    <div>${msg}</div><div class="center"><button class="btn big">👀 Показать</button></div></div>`;
+  w.querySelector("button").onclick = () => { w.remove(); G.cardOpen = false; showCard(gid, item, sector); };
+  document.body.appendChild(w);
+}
+
+function showCard(gid, item, sector){
+  const g = gameById(gid), player = Turn.current(gid), r = RULES[gid] || {};
+  G.cardOpen = true;
+  const w = document.createElement("div"); w.className = "flipwrap";
+  w.innerHTML = `
+    <div class="flip" id="flip">
+      <div class="face front" style="background:${WHEEL_COLORS[sector % WHEEL_COLORS.length]}"><i>${g.icon}</i>${esc(g.name)}</div>
+      <div class="face back">
+        <div class="gname">${esc(player.name)} · ${esc(g.name)}</div>
+        <div class="task">${esc(item.text)}</div>
+        ${item.sec ? `<div class="tm" id="tm">${item.sec}</div><button class="btn ghost sm" id="btn-timer">▶ Старт</button>` : ""}
+        ${r.winner ? `
+          <button class="btn ghost" id="btn-ans">👁 Показать ответ</button>
+          <div id="ans-box" hidden>
+            <div class="task" style="font-size:1.35rem;color:var(--gold)">${esc(item.answer || "")}</div>
+            <div class="gname" style="margin-top:10px">Кто угадал? (+1)</div>
+            <div class="acts">${Object.values(Store.get().players).map(p =>
+              `<button class="btn sm" data-win="${esc(p.id)}">${esc(p.avatar||"🙂")} ${esc(p.name)}</button>`).join("")}
+              <button class="btn ghost sm" data-win="">Никто</button></div>
+          </div>` : `
+        <div class="acts">
+          <button class="btn" id="btn-done">${r.done || "✅ Выполнено (+1)"}</button>
+          <button class="btn ghost" id="btn-skip">${r.skip || "Пропустить"}</button>
+        </div>`}
+        <button class="respin" id="btn-respin">перекрутить</button>
+      </div>
+    </div>`;
+  document.body.appendChild(w);
+  const flip = w.querySelector("#flip");
+  requestAnimationFrame(() => { flip.classList.add("in"); setTimeout(() => { flip.classList.add("open"); Sound.flip(); }, 450); });
+
+  let timerId = 0;
+  const close = () => { clearInterval(timerId); w.remove(); G.cardOpen = false; };
+  const finish = (fn) => {
+    close();
+    let shown = [];
+    if(r.fresh){   // новый раунд — новый набор; всё, что игроки УЖЕ ВИДЕЛИ в списке, больше не показываем никому
+      if(G.seen[gid]) shown = G.wheel[gid] || [];
+      G.prev[gid] = G.wheel[gid] || []; G.wheel[gid] = []; G.seen[gid] = false;
+    }
+    fn(); shown.forEach(x => Bank.markUsed(gid, x)); renderGame(gid);
+  };
+  const tbtn = w.querySelector("#btn-timer");
+  if(tbtn) tbtn.onclick = () => {
+    let left = item.sec; tbtn.disabled = true; Sound.unlock();
+    timerId = setInterval(() => {
+      left--; w.querySelector("#tm").textContent = left;
+      if(left <= 0){ clearInterval(timerId); Sound.beep(); w.querySelector("#tm").textContent = "Время!"; }
+    }, 1000);
+  };
+  const bd = w.querySelector("#btn-done"), bs = w.querySelector("#btn-skip"), ba = w.querySelector("#btn-ans");
+  if(bd) bd.onclick = () => finish(() => { Scores.add(player.id, gid, 1); Bank.markUsed(gid, item.id); Sound.ding(); Turn.next(gid); });
+  if(bs) bs.onclick = () => finish(() => { Bank.markUsed(gid, item.id); Turn.next(gid); });
+  if(ba) ba.onclick = () => { ba.hidden = true; w.querySelector("#ans-box").hidden = false; Sound.flip(); };
+  w.addEventListener("click", e => {
+    const b = e.target.closest("[data-win]"); if(!b) return;
+    finish(() => { if(b.dataset.win){ Scores.add(b.dataset.win, gid, 1); Sound.ding(); } Bank.markUsed(gid, item.id); Turn.next(gid); });
+  });
+  w.querySelector("#btn-respin").onclick = () => { close(); renderGame(gid); setTimeout(spin, 50); };
+}
+
+/* =====================================================================
+   ТИП Б: Загадки, Викторина, Правда или вымысел
+   Состояние текущего вопроса — G.q[gameId] = {item, picked, shown, opts}.
+   Очки начисляются тому, чья очередь (в Загадках — тому, кого выберут).
+   ===================================================================== */
+const shuffle = a => { a = a.slice(); for(let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+function renderQA(g){
+  const gid = g.id, cur = Turn.current(gid), q = G.q[gid];
+  const players = Object.values(Store.get().players);
+  let h = `<div class="turn">Очередь: <b>${esc(cur.avatar||"🙂")} ${esc(cur.name)}</b>
+    ${q ? "" : `<button class="linkbtn" data-qa="pass">передать ход</button>`}</div>`;
+  if(!q){
+    h += `<div class="center"><button class="btn big" data-qa="next">${g.kind === "riddles" ? "🧩 Следующая загадка" : "▶ Следующий вопрос"}</button></div>`;
+  } else if(g.kind === "riddles"){
+    h += `<div class="card"><div class="qbox">${esc(q.item.text)}</div>`;
+    if(!q.shown) h += `<div class="center"><button class="btn" data-qa="show">👁 Показать ответ</button></div>`;
+    else h += `<div class="ans">${esc(q.item.answer)}</div>
+      <div class="muted" style="text-align:center">Кто угадал? (+1)</div>
+      <div class="btns" style="justify-content:center">${players.map(p => `<button class="btn sm" data-qa="win" data-pid="${esc(p.id)}">${esc(p.avatar||"🙂")} ${esc(p.name)}</button>`).join("")}
+      <button class="btn ghost sm" data-qa="win" data-pid="">Никто</button></div>`;
+    h += `</div>`;
+  } else if(g.kind === "quiz"){
+    h += `<div class="card"><div class="qbox">${esc(q.item.text)}</div>` +
+      q.opts.map((o, i) => {
+        const cls = q.picked === null ? "" : o.ok ? "ok" : (q.picked === i ? "bad" : "");
+        return `<button class="opt ${cls}" data-qa="pick" data-i="${i}" ${q.picked !== null ? "disabled" : ""}>${esc(o.t)}</button>`;
+      }).join("");
+    if(q.picked !== null) h += `<div class="center">${q.opts[q.picked].ok ? "✅ Верно! +1 балл" : "❌ Не угадал(а)"}<br><br><button class="btn" data-qa="after">Дальше →</button></div>`;
+    h += `</div>`;
+  } else { // truefalse
+    h += `<div class="card"><div class="qbox">${esc(q.item.text)}</div>`;
+    if(q.picked === null) h += `<div class="tfrow"><button class="btn" data-qa="tf" data-v="1">👍 Верю</button><button class="btn ghost" data-qa="tf" data-v="0">👎 Не верю</button></div>`;
+    else {
+      const ok = q.picked === q.item.answer;
+      h += `<div class="ans">${q.item.answer ? "Это правда" : "Это вымысел"}</div>
+        <div class="center">${esc(q.item.explain || "")}<br><br>${ok ? "✅ Верно! +1 балл" : "❌ Не угадал(а)"}<br><br><button class="btn" data-qa="after">Дальше →</button></div>`;
+    }
+    h += `</div>`;
+  }
+  if(Admin.peek()){
+    const bank = Bank.items(gid), used = Bank.used(gid);
+    h += `<details class="peek"><summary>👑 Все вопросы этой игры (видно только админу)</summary>
+      <ol>${bank.map(i => `<li class="${used.includes(i.id)?"used":""}">${esc(i.text)}</li>`).join("")}</ol></details>`;
+  }
+  $("game-body").innerHTML = h;
+}
+
+$("game-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-qa]");
+  if(!b) return;
+  const gid = G.gameId, g = gameById(gid), q = G.q[gid], act = b.dataset.qa, cur = Turn.current(gid);
+  if(act === "pass"){ Turn.next(gid); return; }
+  if(act === "next"){
+    const p = Bank.pick(gid);
+    if(!p){ toast("В этой игре нет вопросов"); return; }
+    if(p.reset) toast("Вопросы закончились — начинаем круг заново");
+    G.q[gid] = { item: p.item, picked: null, shown: false };
+    if(g.kind === "quiz") G.q[gid].opts = shuffle(p.item.options.map((t, i) => ({t, ok: i === p.item.correct})));
+    renderGame(gid); return;
+  }
+  if(!q) return;
+  if(act === "show"){ q.shown = true; Sound.flip(); renderGame(gid); }
+  else if(act === "win"){
+    const pid = b.dataset.pid;
+    delete G.q[gid];
+    if(pid){ Scores.add(pid, gid, 1); Sound.ding(); }
+    Bank.markUsed(gid, q.item.id); Turn.next(gid);
+  }
+  else if(act === "pick" || act === "tf"){
+    if(q.picked !== null) return;
+    let ok;
+    if(act === "pick"){ q.picked = +b.dataset.i; ok = q.opts[q.picked].ok; }
+    else { q.picked = b.dataset.v === "1"; ok = q.picked === q.item.answer; }
+    if(ok){ Sound.ding(); Scores.add(cur.id, gid, 1); } else { Sound.bad(); }
+    Bank.markUsed(gid, q.item.id);   // обновит экран
+    renderGame(gid);
+  }
+  else if(act === "after"){ delete G.q[gid]; Turn.next(gid); }
+});
+
+$("game-body").addEventListener("click", e => {
+  if(e.target.closest("#btn-spin")) spin();
+  else if(e.target.closest("#btn-pass")){ Turn.next(G.gameId); }
+  else if(e.target.closest("#btn-reset")){ Bank.resetUsed(G.gameId); G.wheel[G.gameId] = []; }
+  else if(e.target.closest("#btn-manual")){
+    const typed = $("in-manual").value.trim(), sel = $("sel-manual").value;
+    const item = typed ? {id:"custom", text:typed, custom:true} : Bank.items(G.gameId).find(i => i.id === sel);
+    if(!item){ toast("Впиши персонажа или выбери из списка"); return; }
+    reveal(G.gameId, item, Math.floor(Math.random()*WHEEL_MAX));
+  }
+});
+$("game-body").addEventListener("change", e => {
+  if(e.target.id === "opt-manual"){ G.manual = e.target.checked; renderGame(G.gameId); }
+});
+Store.subscribe(() => { if($("view-game").classList.contains("active")) renderGame(G.gameId); });
+
+/* =====================================================================
+   РАСПИСАНИЕ И РЕЙТИНГ (шаг 9)
+   ===================================================================== */
+function renderSchedule(){
+  const list = $("sched-list"), now = new Date(), admin = Admin.on();
+  $("sched-admin").hidden = !admin;
+  const evs = Store.get().schedule.map(ev => ({ev, at: scheduleTime(ev, now)})).sort((a,b) => a.at - b.at);
+  const nxt = evs.find(x => x.at > now);
+  if(!evs.length){ list.innerHTML = `<div class="card muted">Расписание пока пустое.${admin ? " Добавь первое событие." : ""}</div>`; return; }
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  list.innerHTML = evs.map(({ev, at}) => {
+    const g = ev.game ? gameById(ev.game) : null;
+    const day = new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
+    const date = day !== today ? at.toLocaleDateString("ru-RU", {day:"numeric", month:"long"}) : "";
+    const cls = at <= now ? "past" : (nxt && nxt.ev === ev ? "next" : "");
+    return `<div class="card ev ${cls}">
+      <div class="t">${esc(ev.time)}</div>
+      <div class="n">${g ? g.icon + " " : ""}${esc(ev.title)}${cls === "next" ? `<span class="badge">следующее</span>` : ""}
+        ${date ? `<small>${esc(date)}</small>` : ""}</div>
+      ${admin ? `<div class="tools"><button data-ev-edit="${esc(ev.id)}" aria-label="Изменить">✏️</button><button data-ev-del="${esc(ev.id)}" aria-label="Удалить">🗑️</button></div>` : ""}
+    </div>`;
+  }).join("");
+}
+
+function eventEditor(id){
+  if(document.querySelector(".modal")) return;
+  const ev = id ? Store.get().schedule.find(e => e.id === id) : null;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box"><h2>${ev ? "Изменить событие" : "Новое событие"}</h2>
+    <label class="field"><span>Время</span><input class="input" id="ev-time" type="time" value="${esc(ev ? ev.time : "21:00")}"></label>
+    <label class="field"><span>Дата (если не сегодня; для 31 декабря можно оставить пустой в этот день)</span>
+      <input class="input" id="ev-date" type="date" value="${esc(ev && ev.date ? ev.date : "")}"></label>
+    <label class="field"><span>Название</span><input class="input" id="ev-title" maxlength="60" value="${esc(ev ? ev.title : "")}"></label>
+    <label class="field"><span>Игра (необязательно)</span><select class="input" id="ev-game">
+      <option value="">— без игры —</option>
+      ${GAMES.map(g => `<option value="${g.id}" ${ev && ev.game === g.id ? "selected" : ""}>${g.icon} ${esc(g.name)}</option>`).join("")}
+    </select></label>
+    <div class="muted" id="ev-err" style="min-height:1.4em"></div>
+    <div class="btns"><button class="btn" id="ev-ok">Сохранить</button><button class="btn ghost" id="ev-cancel">Отмена</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#ev-cancel").onclick = () => m.remove();
+  m.querySelector("#ev-ok").onclick = () => {
+    const time = m.querySelector("#ev-time").value, title = m.querySelector("#ev-title").value.trim();
+    const date = m.querySelector("#ev-date").value, game = m.querySelector("#ev-game").value || null;
+    if(!time || !title){ m.querySelector("#ev-err").textContent = "Укажи время и название"; return; }
+    Store.update(s => {
+      const data = {time, title, game}; if(date) data.date = date;
+      if(ev){ const e = s.schedule.find(x => x.id === ev.id); Object.keys(e).forEach(k => { if(k !== "id") delete e[k]; }); Object.assign(e, data); }
+      else s.schedule.push(Object.assign({id: "e" + Date.now().toString(36)}, data));
+    });
+    m.remove();
+  };
+}
+$("btn-ev-add").addEventListener("click", () => eventEditor(null));
+$("sched-list").addEventListener("click", e => {
+  const ed = e.target.closest("[data-ev-edit]"), del = e.target.closest("[data-ev-del]");
+  if(ed) eventEditor(ed.dataset.evEdit);
+  if(del){
+    if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "❓"; toast("Нажми ещё раз, чтобы удалить"); setTimeout(() => { del.dataset.armed = ""; del.textContent = "🗑️"; }, 3000); return; }
+    Store.update(s => { s.schedule = s.schedule.filter(x => x.id !== del.dataset.evDel); });
+  }
+});
+
+function renderRating(){
+  const st = Store.get(), me = Me.id();
+  const rows = Object.values(st.players).map(p => ({p, total: Scores.total(p.id)})).sort((a,b) => b.total - a.total);
+  let place = 0, prev = null;
+  rows.forEach((r, i) => { if(r.total !== prev){ place = i + 1; prev = r.total; } r.place = place; });
+  const medal = n => ({1:"🥇",2:"🥈",3:"🥉"}[n] || n);
+  $("rating-list").innerHTML = rows.map(r => `
+    <div class="card rk ${r.p.id === me ? "me" : ""}">
+      <div class="pl">${medal(r.place)}</div>${avatarHTML(r.p)}
+      <div class="n">${esc(r.p.name)}<small>${esc(teamName(r.p))}</small></div>
+      <div class="sc">${r.total}</div></div>`).join("");
+  const teams = st.meta.teams.map(t => {
+    const members = rows.filter(r => r.p.team === t.id);
+    return {t, n: members.length, total: members.reduce((a, r) => a + r.total, 0)};
+  }).filter(x => x.n > 0).sort((a,b) => b.total - a.total);
+  $("rating-teams").innerHTML = teams.length
+    ? `<h2>Команды</h2>` + teams.map(x => `<div class="card rk"><div class="pl">${esc(x.t.icon)}</div>
+        <div class="n">${esc(x.t.name)}<small>игроков: ${x.n}</small></div><div class="sc">${x.total}</div></div>`).join("")
+    : "";
+}
+
+Store.subscribe(renderSchedule); Store.subscribe(renderRating);
+renderSchedule(); renderRating();
+setInterval(renderSchedule, 30000);
+
+/* =====================================================================
+   ПРАЗДНИЧНЫЕ ТАБЛИЧКИ, НАПОМИНАНИЯ, КУРАНТЫ (шаг 10)
+   ===================================================================== */
+function confetti(ms = 3500){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cv = document.createElement("canvas"); cv.id = "confetti"; document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"), w = cv.width = innerWidth, h = cv.height = innerHeight;
+  const cols = ["#f5c451","#e63946","#2a9d8f","#00bbf9","#f15bb5","#ffffff","#9b5de5"];
+  const ps = Array.from({length: 130}, () => ({
+    x: w/2 + (Math.random()-.5)*w*.3, y: h*.35, vx: (Math.random()-.5)*14, vy: -6 - Math.random()*12,
+    s: 5 + Math.random()*6, r: Math.random()*6, vr: (Math.random()-.5)*.4, c: cols[Math.floor(Math.random()*cols.length)]
+  }));
+  const t0 = performance.now();
+  (function f(now){
+    const el = now - t0; ctx.clearRect(0,0,w,h);
+    for(const p of ps){
+      p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      ctx.globalAlpha = Math.max(0, 1 - el/ms); ctx.fillRect(-p.s/2, -p.s/3, p.s, p.s*.6); ctx.restore();
+    }
+    if(el < ms) requestAnimationFrame(f); else cv.remove();
+  })(t0);
+}
+
+/* Праздничное окно. opts: {head, title, icon, sec, accept, extra:{label,fn}, onAccept} */
+let partyOpen = false;
+function party(o){
+  partyOpen = true;
+  const w = document.createElement("div"); w.className = "flipwrap";
+  w.innerHTML = `<div class="party">
+    <div class="deco">🎄 ⭐ 🎁 ⭐ 🎄</div>
+    <div class="ph">${esc(o.head || "Новогодний штаб")}</div>
+    <div class="pt">${o.icon ? esc(o.icon) + " " : ""}${esc(o.title)}</div>
+    ${o.sec ? `<div class="tm" id="party-tm">${o.sec}</div>` : ""}
+    <button class="btn" id="party-ok">${esc(o.accept || "Принято!")}</button>
+    ${o.extra ? `<button class="btn ghost" id="party-extra">${esc(o.extra.label)}</button>` : ""}
+  </div>`;
+  document.body.appendChild(w);
+  confetti(); Sound.chime(2); setTimeout(Sound.pop, 150);
+  let timer = 0;
+  if(o.sec){
+    let left = o.sec;
+    timer = setInterval(() => {
+      left--; const el = w.querySelector("#party-tm"); if(!el) return clearInterval(timer);
+      el.textContent = left > 0 ? left : "Время!";
+      if(left <= 0){ clearInterval(timer); Sound.beep(); }
+    }, 1000);
+  }
+  const close = () => { clearInterval(timer); w.remove(); partyOpen = false; };
+  w.querySelector("#party-ok").onclick = () => { close(); Sound.ding(); o.onAccept && o.onAccept(); };
+  const ex = w.querySelector("#party-extra");
+  if(ex) ex.onclick = () => { close(); o.extra.fn(); };
+}
+
+/* ---- напоминания по расписанию ---- */
+function firedMap(){ return prefs.get("fired", {}); }
+function checkReminders(){
+  if(partyOpen || G.cardOpen || document.querySelector(".modal")) return;
+  const now = new Date(), fired = firedMap();
+  for(const ev of Store.get().schedule){
+    const at = scheduleTime(ev, now), diff = now - at, key = ev.id + "@" + at.toISOString();
+    if(diff < 0 || diff > 10*60*1000 || fired[key]) continue;
+    fired[key] = 1; prefs.set("fired", fired);
+    const g = ev.game ? gameById(ev.game) : null;
+    notifyOS(ev.time + " — " + ev.title);
+    party({head: ev.time, title: ev.title, icon: g ? g.icon : "🎉",
+      extra: g ? {label: "Перейти к игре «" + g.name + "»", fn: () => { location.hash = "game/" + g.id; }} : null});
+    return;
+  }
+  // секретные задания курантов — только на телефоне своего игрока
+  for(const a of Store.get().chimes || []){
+    if(a.playerId !== Me.id()) continue;
+    const at = scheduleTime(a, now), diff = now - at, key = "ch:" + a.id + "@" + at.toISOString();
+    if(diff < 0 || diff > 10*60*1000 || fired[key]) continue;
+    fired[key] = 1; prefs.set("fired", fired);
+    notifyOS("Секретное задание!");
+    party({head: "Секретное задание · " + a.time, title: a.text, icon: "🔔", sec: a.sec || 0});
+    return;
+  }
+}
+function notifyOS(text){
+  try{
+    if(prefs.get("notif", false) && "Notification" in window && Notification.permission === "granted")
+      new Notification("Новогодний штаб", {body: text});
+  }catch(e){}
+}
+setInterval(checkReminders, 5000);
+setTimeout(checkReminders, 1500);
+
+/* ---- «Новогодние куранты» ----
+   Каждому игроку ведущий назначает ОДНО секретное задание и время (напр. «прокукарекать в 23:05»).
+   Игрок видит только своё; в назначенное время на его телефоне всплывает табличка.
+   Хранится в Store.chimes = [{id, playerId, time, date?, text, sec?}].
+   ВАЖНО: чтобы задание дошло до чужого телефона, нужна синхронизация (шаг 15). */
+const chimeList = () => Store.get().chimes || [];
+
+function renderChimes(g){
+  const st = Store.get(), me = Me.id(), full = Admin.on() && Admin.peek();
+  const list = chimeList().slice().sort((a,b) => a.time.localeCompare(b.time));
+  const row = (a, tools) => {
+    const p = st.players[a.playerId];
+    return `<div class="card ev"><div class="t">${esc(a.time)}</div>
+      <div class="n">${p ? esc((p.avatar||"🙂") + " " + p.name) : "—"}<small>${esc(a.text)}${a.sec ? " · " + a.sec + " с" : ""}</small></div>
+      ${tools ? `<div class="tools"><button data-ch-edit="${esc(a.id)}" aria-label="Изменить">✏️</button><button data-ch-del="${esc(a.id)}" aria-label="Удалить">🗑️</button></div>` : ""}</div>`;
+  };
+  let h = `<div class="card muted" style="font-size:.95rem">Каждому игроку — одно секретное задание на своё время. Остальные его не видят, а в нужную минуту на телефоне игрока всплывает табличка. Пусть это будет сюрпризом для всех!</div>`;
+  const mine = list.filter(a => a.playerId === me);
+  h += `<h2>Твоё задание</h2>` + (mine.length
+    ? mine.map(a => `<div class="card ev next"><div class="t">${esc(a.time)}</div><div class="n">${esc(a.text)}<small>🤫 Никому не говори. Выполни точно в это время.</small></div></div>`).join("")
+    : `<div class="card muted">Ведущий пока не назначил тебе задание.</div>`);
+  if(full){
+    h += `<h2>👑 Все задания</h2>` + (list.length ? list.map(a => row(a, true)).join("") : `<div class="card muted">Пока никому не назначено.</div>`) +
+      `<div class="center"><button class="btn" data-ch="add">＋ Назначить задание</button></div>`;
+  } else if(Admin.on()){
+    h += `<div class="muted center" style="font-size:.9rem">Включи «Видеть скрытые задания» в настройках, чтобы управлять заданиями (увидишь чужие).</div>`;
+  }
+  $("game-body").innerHTML = h;
+}
+
+function chimeEditor(id){
+  if(document.querySelector(".modal")) return;
+  const st = Store.get(), a = id ? chimeList().find(x => x.id === id) : null;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box"><h2>${a ? "Изменить задание" : "Новое задание"}</h2>
+    <label class="field"><span>Кому</span><select class="input" id="ch-p">
+      ${Object.values(st.players).map(p => `<option value="${esc(p.id)}" ${a && a.playerId === p.id ? "selected" : ""}>${esc(p.avatar||"🙂")} ${esc(p.name)}</option>`).join("")}</select></label>
+    <label class="field"><span>Во сколько</span><input class="input" id="ch-t" type="time" value="${esc(a ? a.time : "23:05")}"></label>
+    <label class="field"><span>Идея из списка</span><select class="input" id="ch-pick"><option value="">— своё задание —</option>
+      ${Bank.items("chimes").map(i => `<option value="${esc(i.id)}">${esc(i.text)}</option>`).join("")}</select></label>
+    <label class="field"><span>Текст задания</span><input class="input" id="ch-x" maxlength="120" value="${esc(a ? a.text : "")}" placeholder="Например: Прокричи «Кукареку!»"></label>
+    <label class="field"><span>Таймер, секунд (необязательно)</span><input class="input" id="ch-s" type="number" min="0" max="600" value="${a && a.sec ? a.sec : ""}"></label>
+    <div class="muted" id="ch-err" style="min-height:1.4em"></div>
+    <div class="btns"><button class="btn" id="ch-ok">Сохранить</button><button class="btn ghost" id="ch-cancel">Отмена</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#ch-pick").onchange = e => {
+    const it = Bank.items("chimes").find(i => i.id === e.target.value);
+    if(it){ m.querySelector("#ch-x").value = it.text; m.querySelector("#ch-s").value = it.sec || ""; }
+  };
+  m.querySelector("#ch-cancel").onclick = () => m.remove();
+  m.querySelector("#ch-ok").onclick = () => {
+    const data = {playerId: m.querySelector("#ch-p").value, time: m.querySelector("#ch-t").value,
+                  text: m.querySelector("#ch-x").value.trim(), sec: +m.querySelector("#ch-s").value || 0};
+    if(!data.time || !data.text){ m.querySelector("#ch-err").textContent = "Укажи время и текст задания"; return; }
+    Store.update(s => {
+      s.chimes = s.chimes || [];
+      if(a) Object.assign(s.chimes.find(x => x.id === a.id), data);
+      else s.chimes.push(Object.assign({id: "c" + Date.now().toString(36)}, data));
+    });
+    m.remove();
+  };
+}
+$("game-body").addEventListener("click", e => {
+  if(G.gameId !== "chimes") return;
+  const ed = e.target.closest("[data-ch-edit]"), del = e.target.closest("[data-ch-del]");
+  if(e.target.closest('[data-ch="add"]')) chimeEditor(null);
+  if(ed) chimeEditor(ed.dataset.chEdit);
+  if(del){
+    if(del.dataset.armed !== "1"){ del.dataset.armed = "1"; del.textContent = "❓"; toast("Нажми ещё раз, чтобы удалить"); setTimeout(() => { del.dataset.armed = ""; del.textContent = "🗑️"; }, 3000); return; }
+    Store.update(s => { s.chimes = (s.chimes || []).filter(x => x.id !== del.dataset.chDel); });
+  }
+});
+
+// пробная табличка для админа
+$("set-admin").addEventListener("click", e => {
+  if(e.target.closest("#btn-test-rem")){ Sound.unlock(); party({head: "21:00", title: "Крокодил", icon: "🐊"}); }
+});
+
+/* =====================================================================
+   АДМИНКА (шаг 11): баллы, задания всех игр, команды, PIN. Расписание правится на вкладке «Расписание».
+   ===================================================================== */
+const A = { game: "crocodile" };
+const TIMED = ["crocodile","associations","chimes"];
+
+function renderAdmin(){
+  if(!Admin.on()) return;
+  const st = Store.get(), players = Object.values(st.players);
+  const bank = Bank.items(A.game), used = Bank.used(A.game), edited = Array.isArray(st.content[A.game]);
+  const g = gameById(A.game);
+  $("admin-body").innerHTML = `
+    <h2>Баллы</h2>
+    <div class="card">
+      ${players.map(p => `<div class="row"><span>${esc(p.avatar||"🙂")} ${esc(p.name)}</span><b style="color:var(--accent)">${Scores.total(p.id)}</b></div>`).join("")}
+      <label class="field"><span>Игрок</span><select class="input" id="ad-pl">${players.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Игра</span><select class="input" id="ad-pg">${GAMES.map(x => `<option value="${x.id}">${x.icon} ${esc(x.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Сколько баллов</span><input class="input" id="ad-pts" type="number" value="1" min="1" max="100"></label>
+      <div class="btns"><button class="btn sm" data-ad="plus">＋ Начислить</button><button class="btn ghost sm" data-ad="minus">− Списать</button></div>
+      <div class="btns"><button class="btn ghost sm" data-ad="reset-scores">Сбросить все баллы</button></div>
+    </div>
+
+    <h2>Задания игр</h2>
+    <div class="card">
+      <label class="field"><span>Игра</span><select class="input" id="ad-game">${GAMES.map(x => `<option value="${x.id}" ${x.id === A.game ? "selected" : ""}>${x.icon} ${esc(x.name)}</option>`).join("")}</select></label>
+      <div class="muted" style="font-size:.9rem">Заданий: ${bank.length}, использовано: ${used.filter(u => bank.some(b => b.id === u)).length}${edited ? " · список изменён" : " · стартовый список"}</div>
+      <ol style="padding-left:1.3em">${bank.map(i => `<li style="margin:6px 0">${esc(i.text)}${i.answer && typeof i.answer === "string" ? `<small class="muted"> → ${esc(i.answer)}</small>` : ""}
+        <button class="linkbtn" data-ad-edit="${esc(i.id)}">изменить</button><button class="linkbtn" data-ad-del="${esc(i.id)}">удалить</button></li>`).join("")}</ol>
+      <div class="btns"><button class="btn sm" data-ad="add">＋ Добавить</button>
+        <button class="btn ghost sm" data-ad="unuse">Сбросить «выпавшие»</button>
+        ${edited ? `<button class="btn ghost sm" data-ad="seed">Вернуть стартовые</button>` : ""}</div>
+    </div>
+
+    <h2>Команды</h2>
+    <div class="card">${st.meta.teams.map((t, i) => `<div class="row" style="gap:8px">
+      <input class="input" style="width:4.5em;text-align:center" data-team-icon="${i}" maxlength="4" value="${esc(t.icon)}" aria-label="Значок">
+      <input class="input" data-team-name="${i}" maxlength="24" value="${esc(t.name)}" aria-label="Название команды"></div>`).join("")}</div>
+
+    <h2>PIN админа</h2>
+    <div class="card"><label class="field"><span>Новый PIN (минимум 4 цифры)</span><input class="input" id="ad-pin" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+      <div class="btns"><button class="btn sm" data-ad="pin">Сменить PIN</button></div></div>`;
+  $("ad-pg").value = A.lastPg || GAMES[0].id; $("ad-pl").value = A.lastPl || players[0].id;
+}
+
+function twoStep(btn, label, fn){
+  if(btn.dataset.armed !== "1"){
+    const old = btn.textContent; btn.dataset.armed = "1"; btn.textContent = "Нажми ещё раз: " + label;
+    setTimeout(() => { btn.dataset.armed = ""; btn.textContent = old; }, 3500); return;
+  }
+  fn();
+}
+
+function itemEditor(id){
+  if(document.querySelector(".modal")) return;
+  const gid = A.game, cur = id ? Bank.items(gid).find(i => i.id === id) : null, kind = gameById(gid).kind;
+  const v = k => cur && cur[k] !== undefined ? cur[k] : "";
+  const labels = gid === "flip" ? ["Перевёрнутая фраза","Настоящий смысл"] : ["Загадка","Ответ"];
+  let fields = `<label class="field"><span>${kind === "quiz" ? "Вопрос" : (gid === "flip" || kind === "riddles") ? labels[0] : kind === "truefalse" ? "Факт" : "Текст"}</span>
+    <input class="input" id="it-text" maxlength="200" value="${esc(v("text"))}"></label>`;
+  if(gid === "flip" || kind === "riddles") fields += `<label class="field"><span>${labels[1]}</span><input class="input" id="it-answer" maxlength="200" value="${esc(v("answer"))}"></label>`;
+  if(kind === "quiz") fields += [0,1,2,3].map(i => `<label class="field"><span>Вариант ${i+1}</span><input class="input" id="it-o${i}" maxlength="80" value="${esc(cur ? cur.options[i] : "")}"></label>`).join("") +
+    `<label class="field"><span>Какой вариант верный</span><select class="input" id="it-correct">${[0,1,2,3].map(i => `<option value="${i}" ${cur && cur.correct === i ? "selected" : ""}>${i+1}</option>`).join("")}</select></label>`;
+  if(kind === "truefalse") fields += `<label class="field"><span>Это</span><select class="input" id="it-tf"><option value="1" ${!cur || cur.answer ? "selected" : ""}>Правда</option><option value="0" ${cur && !cur.answer ? "selected" : ""}>Вымысел</option></select></label>
+    <label class="field"><span>Пояснение</span><input class="input" id="it-explain" maxlength="200" value="${esc(v("explain"))}"></label>`;
+  if(TIMED.includes(gid)) fields += `<label class="field"><span>Таймер, секунд (0 — без таймера)</span><input class="input" id="it-sec" type="number" min="0" max="600" value="${esc(v("sec") || 0)}"></label>`;
+  const m = document.createElement("div"); m.className = "modal";
+  m.innerHTML = `<div class="box" style="max-height:90vh;overflow:auto"><h2>${cur ? "Изменить" : "Новое задание"}</h2>${fields}
+    <div class="muted" id="it-err" style="min-height:1.4em"></div>
+    <div class="btns"><button class="btn" id="it-ok">Сохранить</button><button class="btn ghost" id="it-cancel">Отмена</button></div></div>`;
+  document.body.appendChild(m);
+  m.querySelector("#it-cancel").onclick = () => m.remove();
+  m.querySelector("#it-ok").onclick = () => {
+    const val = i => m.querySelector("#" + i), text = val("it-text").value.trim();
+    const data = {text};
+    if(!text){ val("it-err").textContent = "Впиши текст"; return; }
+    if(val("it-answer")){ data.answer = val("it-answer").value.trim(); if(!data.answer){ val("it-err").textContent = "Впиши ответ"; return; } }
+    if(kind === "quiz"){
+      data.options = [0,1,2,3].map(i => val("it-o"+i).value.trim());
+      if(data.options.some(o => !o)){ val("it-err").textContent = "Заполни все 4 варианта"; return; }
+      data.correct = +val("it-correct").value;
+    }
+    if(kind === "truefalse"){ data.answer = val("it-tf").value === "1"; data.explain = val("it-explain").value.trim(); }
+    if(val("it-sec")){ const n = +val("it-sec").value; if(n > 0) data.sec = n; }
+    Store.update(s => {
+      if(!Array.isArray(s.content[gid])) s.content[gid] = JSON.parse(JSON.stringify(Bank.items(gid)));
+      if(cur){ const it = s.content[gid].find(x => x.id === cur.id); Object.keys(it).forEach(k => { if(k !== "id") delete it[k]; }); Object.assign(it, data); }
+      else s.content[gid].push(Object.assign({id: "u" + Date.now().toString(36)}, data));
+    });
+    m.remove();
+  };
+}
+
+$("admin-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-ad],[data-ad-edit],[data-ad-del]"); if(!b) return;
+  const gid = A.game;
+  if(b.dataset.adEdit) return itemEditor(b.dataset.adEdit);
+  if(b.dataset.adDel) return twoStep(b, "удалить", () => Store.update(s => {
+    if(!Array.isArray(s.content[gid])) s.content[gid] = JSON.parse(JSON.stringify(Bank.items(gid)));
+    s.content[gid] = s.content[gid].filter(x => x.id !== b.dataset.adDel);
+  }));
+  const act = b.dataset.ad;
+  if(act === "plus" || act === "minus"){
+    const pts = Math.abs(+$("ad-pts").value) || 0, pid = $("ad-pl").value, pg = $("ad-pg").value;
+    if(!pts) return toast("Укажи, сколько баллов");
+    A.lastPl = pid; A.lastPg = pg;
+    Scores.add(pid, pg, act === "plus" ? pts : -pts);
+    toast((act === "plus" ? "Начислено " : "Списано ") + pts);
+  }
+  else if(act === "reset-scores") twoStep(b, "сбросить ВСЁ", () => Store.update(s => { s.scores = {}; }));
+  else if(act === "add") itemEditor(null);
+  else if(act === "unuse") Bank.resetUsed(gid), G.wheel[gid] = [], toast("Все задания снова доступны");
+  else if(act === "seed") twoStep(b, "вернуть стартовые", () => Store.update(s => { delete s.content[gid]; }));
+  else if(act === "pin"){
+    const pin = $("ad-pin").value.trim();
+    if(!/^\d{4,12}$/.test(pin)) return toast("PIN — от 4 до 12 цифр");
+    Store.update(s => { s.meta.pin = pin; }); $("ad-pin").value = ""; toast("PIN изменён");
+  }
+});
+$("admin-body").addEventListener("change", e => {
+  if(e.target.id === "ad-game"){ A.game = e.target.value; renderAdmin(); }
+  else if(e.target.dataset.teamName !== undefined){ const v = e.target.value.trim(); if(v) Store.update(s => { s.meta.teams[+e.target.dataset.teamName].name = v; }); }
+  else if(e.target.dataset.teamIcon !== undefined){ const v = e.target.value.trim(); if(v) Store.update(s => { s.meta.teams[+e.target.dataset.teamIcon].icon = v; }); }
+});
+Store.subscribe(() => { const ab = $("admin-body"); if($("view-admin").classList.contains("active") && !(ab.contains(document.activeElement) && document.activeElement.tagName === "INPUT")) renderAdmin(); });
+$("admin-back").addEventListener("click", () => { location.hash = "settings"; });
+$("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-admin")) location.hash = "admin"; });
+
+/* =====================================================================
+   СИНХРОНИЗАЦИЯ (шаг 15): общая база страницы (capability db).
+   Каждая сущность — отдельный документ, чтобы телефоны не затирали друг друга:
+   meta/main, turns/main, players/<id>, scores/<id>, schedule/<id>, chimes/<id>, content/<game>, used/<game>.
+   Работает, только если страницу открыли на claude.ai со входом и правом «Участник» (Contributor) или выше;
+   иначе всё остаётся на этом телефоне (localStorage), как раньше.
+   ===================================================================== */
+(function initSync(){
+  const COLS = ["players","scores","schedule","chimes","content","used"];
+  const el = $("sync-status");
+  const setStatus = (k, msg) => { Sync.status = k; if(el) el.textContent = msg; };
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const flatten = st => {
+    const f = {};
+    f["meta/main"] = Object.assign({}, st.meta, {seeded: true});
+    f["turns/main"] = {map: st.turns || {}};
+    Object.values(st.players).forEach(p => f["players/" + p.id] = p);
+    Object.keys(st.scores || {}).forEach(id => f["scores/" + id] = st.scores[id]);
+    (st.schedule || []).forEach(e => f["schedule/" + e.id] = e);
+    (st.chimes || []).forEach(a => f["chimes/" + a.id] = a);
+    Object.keys(st.content || {}).forEach(g => { if(Array.isArray(st.content[g])) f["content/" + g] = {items: st.content[g]}; });
+    Object.keys(st.used || {}).forEach(g => f["used/" + g] = {ids: st.used[g]});
+    return f;
+  };
+  const unflatten = docs => {
+    const m = docs["meta/main"];
+    if(!m || !m.seeded) return null;
+    const meta = clone(m); delete meta.seeded;
+    const st = {version: 1, meta, players: {}, scores: {}, schedule: [], chimes: [], content: {}, used: {}, turns: (docs["turns/main"] || {}).map || {}};
+    Object.keys(docs).forEach(p => {
+      const [col, id] = p.split("/"), d = clone(docs[p]);
+      if(col === "players") st.players[id] = d;
+      else if(col === "scores") st.scores[id] = d;
+      else if(col === "schedule") st.schedule.push(d);
+      else if(col === "chimes") st.chimes.push(d);
+      else if(col === "content") st.content[id] = d.items || [];
+      else if(col === "used") st.used[id] = d.ids || [];
+    });
+    if(!Object.keys(st.players).length) st.players = defaultState().players;   // документы игроков ещё в пути
+    st.schedule.sort((a, b) => a.time.localeCompare(b.time));
+    return st;
+  };
+
+  const loadScript = src => new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
+  async function getDb(){
+    if(window.claude && window.claude.use) return window.claude.use("db").catch(() => null);   // страница внутри claude.ai
+    if(!window.FIREBASE_CONFIG) return null;
+    try{
+      const v = "10.12.2", base = "https://www.gstatic.com/firebasejs/" + v + "/";
+      await loadScript(base + "firebase-app-compat.js"); await loadScript(base + "firebase-firestore-compat.js");
+      firebase.initializeApp(window.FIREBASE_CONFIG);
+      return firebase.firestore();
+    }catch(e){ return null; }
+  }
+
+  (async () => {
+    const db = await getDb();
+    if(!db){ setStatus("local", "Данные хранятся только на этом телефоне (общая база не подключена)."); return; }
+    setStatus("connecting", "⏳ Подключаюсь к общей базе…");
+
+    const docs = {}, last = {}, chain = {}, loaded = {};
+    let ready = false, readonly = false;
+    const need = COLS.length + 2;
+    const timer = setTimeout(() => { if(!ready) setStatus("slow", "⚠️ Общая база не отвечает: пока данные только на этом телефоне."); }, 10000);
+
+    const write = (path, data) => {
+      const op = data === null ? () => db.doc(path).delete() : () => db.doc(path).set(data);
+      chain[path] = (chain[path] || Promise.resolve()).then(op).catch(err => {
+        if(err && (err.code === "invalid_argument" || err.code === "permission-denied")){ readonly = true; setStatus("readonly", "⚠️ Нет права записи в общую базу. Проверь правила базы данных в Firebase."); }
+        else setStatus("error", "⚠️ Не удалось сохранить в общую базу (" + (err && err.code || "ошибка") + ").");
+      });
+    };
+    Sync.out = st => {
+      if(!ready || readonly) return;
+      const flat = flatten(st);
+      Object.keys(flat).forEach(p => { const str = JSON.stringify(flat[p]); if(last[p] !== str){ last[p] = str; write(p, JSON.parse(str)); } });
+      Object.keys(last).forEach(p => { if(!(p in flat)){ delete last[p]; write(p, null); } });
+    };
+
+    const apply = () => {
+      Object.keys(last).forEach(p => delete last[p]);
+      Object.keys(docs).forEach(p => last[p] = JSON.stringify(docs[p]));
+      const st = unflatten(docs);
+      if(st) Store.replace(st);
+      else if(JSON.stringify(Store.get()) !== JSON.stringify(defaultState())) Sync.out(Store.get());   // база пуста: первая запись — из этого телефона
+    };
+    const got = (key, snap, fn) => {
+      fn(snap);
+      if(!snap.metadata.fromCache && !loaded[key]){ loaded[key] = true; }
+      if(!ready && Object.keys(loaded).length >= need){ ready = true; clearTimeout(timer); setStatus("ok", "✅ Данные общие для всех телефонов семьи."); apply(); }
+      else if(ready){ apply(); }
+    };
+    const fail = e => setStatus("error", "⚠️ Общая база: " + (e && e.code || "ошибка") + ". Данные пока только на этом телефоне.");
+
+    COLS.forEach(col => db.collection(col).onSnapshot(snap => got(col, snap, s => {
+      Object.keys(docs).forEach(p => { if(p.startsWith(col + "/")) delete docs[p]; });
+      s.docs.forEach(d => docs[col + "/" + d.id] = d.data());
+    }), fail));
+    ["meta/main", "turns/main"].forEach(p => db.doc(p).onSnapshot(snap => got(p, snap, s => {
+      if(s.exists) docs[p] = s.data(); else delete docs[p];
+    }), fail));
+  })();
+})();
+
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol))
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+
+route();
+renderHome();
+if(!Me.player()) askWhoAmI();
+</script>
+</body>
+</html>
