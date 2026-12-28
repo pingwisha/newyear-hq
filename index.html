@@ -321,7 +321,8 @@ function defaultState(){
       {id:"s2", time:"22:00", title:"Викторина", game:"quiz"},
       {id:"s3", time:"23:55", title:"Речь",      game:null}
     ],
-    content: {}                       // content[gameId] = [задания] — заполняется на шаге 8
+    content: {},                      // content[gameId] = [задания] — заполняется на шаге 8
+    table: {}                         // table[gameId] = открытая карточка колеса (видят только те, кому можно)
   };
 }
 
@@ -836,7 +837,7 @@ const Turn = {
    ===================================================================== */
 const WHEEL_COLORS = ["#e63946","#f4a261","#e9c46a","#2a9d8f","#457b9d","#9b5de5","#f15bb5","#00bbf9"];
 const WHEEL_MAX = 12;   // максимум секторов на колесе; выполненные убираются, на их место встают ещё не выпадавшие
-const G = { gameId: null, spinning: false, cardOpen: false, angle: 0, manual: false, q: {}, wheel: {}, prev: {}, seen: {} };
+const G = { open: null, shownRev: {}, endedRev: {}, gameId: null, spinning: false, cardOpen: false, angle: 0, manual: false, q: {}, wheel: {}, prev: {}, seen: {} };
 const mod = (a, n) => ((a % n) + n) % n;
 const sectorColor = (i, n) => {
   let c = WHEEL_COLORS[i % WHEEL_COLORS.length];
@@ -907,7 +908,7 @@ function renderGame(id){
   if(g.kind === "quiz" || g.kind === "riddles" || g.kind === "truefalse") return renderQA(g);
   if(g.kind === "chimes") return renderChimes(g);
   if(g.kind !== "wheel") return;
-  const cur = Turn.current(id), bank = Bank.items(id), used = Bank.used(id);
+  const cur = Turn.current(id), bank = Bank.items(id), used = Bank.used(id), tb = tableOf(id);
   const items = wheelItems(id), left = bank.length - used.filter(u => bank.some(b => b.id === u)).length;
   const manualBlock = id === "whoami" ? `
       <div class="card"><div class="row"><span>Загадать персонажа вручную</span>
@@ -923,24 +924,40 @@ function renderGame(id){
   body.innerHTML = `
     <div class="turn">Очередь: <b>${esc(cur.avatar||"🙂")} ${esc(cur.name)}</b>
       <button class="linkbtn" id="btn-pass">передать ход</button></div>
-    ${items.length ? `
+    ${tb && tb.open ? tableBanner(id, tb) : items.length ? `
       <div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel"></canvas><div class="hub">🎄</div></div>
       <div class="center muted" style="font-size:.9rem">Осталось заданий: ${left}</div>
       <div class="center"><button class="btn big" id="btn-spin">🎡 Крутить</button></div>`
     : `<div class="card center"><div style="font-size:1.2rem;margin-bottom:10px">🎉 Все задания в этой игре выполнены!</div>
         <button class="btn" id="btn-reset">Начать заново</button></div>`}
-    ${manualBlock}
+    ${tb && tb.open ? "" : manualBlock}
     ${Admin.peek() ? `<details class="peek"><summary>👑 Все задания этой игры (видно только админу)</summary>
       <ol>${bank.map(i => `<li class="${used.includes(i.id)?"used":""}">${esc(i.text)}</li>`).join("")}</ol></details>` : ""}`;
-  if(items.length){
+  if(items.length && !(tb && tb.open)){
     const cv = $("wheel");
     drawWheel(cv, g.name, Math.min(Math.max(innerWidth - 56, 200), 340), items.length);
     cv.style.transform = `rotate(${G.angle}deg)`;
   }
 }
 
+function tableBanner(gid, t){
+  const g = gameById(gid), r = RULES[gid] || {}, who = Store.get().players[t.turnId] || {name:"?"}, me = Me.id();
+  const mine = canSee(gid, t);
+  let msg;
+  if(r.who === "performer") msg = me === t.turnId ? "🤫 Твоё секретное задание готово." : `🤫 Секретное задание выполняет <b>${esc(who.name)}</b>. Не подглядывай!`;
+  else if(r.who === "others") msg = me === t.turnId ? "🙈 Отгадываешь ты. Не смотри на чужие экраны — остальные видят, кого ты загадываешь!" : `🎭 Отгадывает <b>${esc(who.name)}</b>. Карточка перед тобой.`;
+  else msg = "🎴 Карточка открыта.";
+  return `<div class="card center" style="font-size:1.1rem">
+      <div style="margin-bottom:12px">${msg}</div>
+      ${mine ? `<button class="btn" id="btn-showcard">👀 Показать карточку</button>` : `
+        <button class="linkbtn" id="btn-force" style="opacity:.5">общий телефон? показать здесь</button>`}
+      <div style="margin-top:10px"><button class="linkbtn" id="btn-cancelcard" style="opacity:.5">карточка зависла — закрыть</button></div>
+    </div>`;
+}
+
 function spin(){
   if(G.spinning || G.cardOpen) return;
+  const tb0 = tableOf(G.gameId); if(tb0 && tb0.open){ toast("Карточка уже открыта"); return; }
   Sound.unlock();
   const id = G.gameId, items = wheelItems(id);
   if(!items.length){ toast("В этой игре нет заданий"); return; }
@@ -949,9 +966,11 @@ function spin(){
   spinTo($("wheel"), sector, items.length, () => { Sound.ding(); reveal(id, item, sector); });
 }
 
-/* Кто видит карточку (пока без синхронизации между телефонами — «экран-заглушка»):
+/* Кто видит карточку (работает между телефонами через Store.table):
    performer — только исполнитель (Крокодил, Фанты); others — все, КРОМЕ того, чья очередь (Кто я?);
-   all — все (Перевёртыши, Тосты, Ассоциации). winner — очки получает тот, кого выберут. */
+   all — все (Перевёртыши, Тосты, Ассоциации). winner — очки получает тот, кого выберут.
+   Карточка живёт в Store.table[gameId] = {rev, open, turnId, item, sector, shown, ended}.
+   Каждый телефон сам решает, показывать ли её (canSee); остальным показывается только плашка без текста. */
 const RULES = {
   crocodile: {who:"performer"},
   forfeits:  {who:"performer"},
@@ -960,24 +979,49 @@ const RULES = {
   toast:     {who:"all"},
   associations: {who:"all"}
 };
+const tableOf = gid => (Store.get().table || {})[gid] || null;
+function canSee(gid, t){
+  const who = (RULES[gid] || {who:"all"}).who, me = Me.id();
+  if(who === "performer") return me === t.turnId;
+  if(who === "others") return me !== t.turnId;
+  return true;
+}
+// выпавшее задание кладём на «стол»: дальше его показывают те телефоны, которым можно
 function reveal(gid, item, sector){
-  const r = RULES[gid] || {who:"all"}, turn = Turn.current(gid);
-  let msg = "";
-  if(r.who === "performer" && Me.id() !== turn.id)
-    msg = `🤫 Это задание для: <b>${esc(turn.name)}</b>.<br>Передай телефон — остальные не смотрят!`;
-  if(r.who === "others")
-    msg = `🙈 Отгадывает: <b>${esc(turn.name)}</b>.<br>${esc(turn.name)}, отвернись! Остальные смотрят на экран.`;
-  if(!msg) return showCard(gid, item, sector);
-  G.cardOpen = true;
-  const w = document.createElement("div"); w.className = "flipwrap";
-  w.innerHTML = `<div class="card" style="text-align:center;max-width:380px;font-size:1.25rem;background:var(--bg-1)">
-    <div>${msg}</div><div class="center"><button class="btn big">👀 Показать</button></div></div>`;
-  w.querySelector("button").onclick = () => { w.remove(); G.cardOpen = false; showCard(gid, item, sector); };
-  document.body.appendChild(w);
+  const r = RULES[gid] || {}, turn = Turn.current(gid);
+  const shown = (r.fresh && G.seen[gid]) ? (G.wheel[gid] || []).slice() : [];
+  const copy = {id: item.id, text: item.text};
+  if(item.sec) copy.sec = item.sec;
+  if(item.answer) copy.answer = item.answer;
+  if(item.custom) copy.custom = true;
+  Store.update(s => {
+    s.table = s.table || {};
+    s.table[gid] = {rev: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), open: true, turnId: turn.id, item: copy, sector, shown};
+  });
+  if(!canSee(gid, tableOf(gid))) toast(r.who === "others" ? "🙈 Карточку видят остальные" : "🤫 Карточка у " + turn.name);
+}
+// карточка закрыта другим телефоном / выполнена: убрать у себя и подготовить новый раунд
+function syncTable(){
+  const tb = Store.get().table || {};
+  if(G.open){ const t = tb[G.open.gid]; if(!t || !t.open || t.rev !== G.open.rev) G.open.close(); }
+  Object.keys(tb).forEach(gid => {
+    const t = tb[gid], r = RULES[gid] || {};
+    if(t.open && !G.open && !G.spinning && G.shownRev[gid] !== t.rev && canSee(gid, t) && Me.id()){
+      G.shownRev[gid] = t.rev; showCard(gid, t);
+    }
+    if(!t.open && t.ended === "done" && G.endedRev[gid] !== t.rev){
+      G.endedRev[gid] = t.rev;
+      if(r.fresh){ G.prev[gid] = G.wheel[gid] || []; G.wheel[gid] = []; G.seen[gid] = false; }
+    }
+  });
+}
+function closeTable(gid, t, ended){
+  Store.update(s => { const c = (s.table || {})[gid]; if(c && c.rev === t.rev){ c.open = false; c.ended = ended; } });
 }
 
-function showCard(gid, item, sector){
-  const g = gameById(gid), player = Turn.current(gid), r = RULES[gid] || {};
+function showCard(gid, t){
+  const g = gameById(gid), player = Store.get().players[t.turnId] || Turn.current(gid), r = RULES[gid] || {};
+  const item = t.item, sector = t.sector || 0;
   G.cardOpen = true;
   const w = document.createElement("div"); w.className = "flipwrap";
   w.innerHTML = `
@@ -1008,15 +1052,16 @@ function showCard(gid, item, sector){
   requestAnimationFrame(() => { flip.classList.add("in"); setTimeout(() => { flip.classList.add("open"); Sound.flip(); }, 450); });
 
   let timerId = 0;
-  const close = () => { clearInterval(timerId); w.remove(); G.cardOpen = false; };
+  const close = () => { clearInterval(timerId); w.remove(); G.cardOpen = false; G.open = null; };
+  G.open = {gid, rev: t.rev, close};
   const finish = (fn) => {
+    const c = tableOf(gid);
+    if(!c || !c.open || c.rev !== t.rev) return close();      // уже закрыто на другом телефоне
     close();
-    let shown = [];
-    if(r.fresh){   // новый раунд — новый набор; всё, что игроки УЖЕ ВИДЕЛИ в списке, больше не показываем никому
-      if(G.seen[gid]) shown = G.wheel[gid] || [];
-      G.prev[gid] = G.wheel[gid] || []; G.wheel[gid] = []; G.seen[gid] = false;
-    }
-    fn(); shown.forEach(x => Bank.markUsed(gid, x)); renderGame(gid);
+    fn();
+    (t.shown || []).forEach(x => Bank.markUsed(gid, x));        // что игроки успели увидеть в списке — сгорает
+    closeTable(gid, t, "done");
+    renderGame(gid);
   };
   const tbtn = w.querySelector("#btn-timer");
   if(tbtn) tbtn.onclick = () => {
@@ -1034,8 +1079,13 @@ function showCard(gid, item, sector){
     const b = e.target.closest("[data-win]"); if(!b) return;
     finish(() => { if(b.dataset.win){ Scores.add(b.dataset.win, gid, 1); Sound.ding(); } Bank.markUsed(gid, item.id); Turn.next(gid); });
   });
-  w.querySelector("#btn-respin").onclick = () => { close(); renderGame(gid); setTimeout(spin, 50); };
+  w.querySelector("#btn-respin").onclick = () => {   // задание не сгорает: закрываем карточку и крутим снова
+    const c = tableOf(gid);
+    close(); if(c && c.open && c.rev === t.rev) closeTable(gid, t, "cancel");
+    renderGame(gid); setTimeout(spin, 50);
+  };
 }
+Store.subscribe(syncTable);
 
 /* =====================================================================
    ТИП Б: Загадки, Викторина, Правда или вымысел
@@ -1121,6 +1171,12 @@ $("game-body").addEventListener("click", e => {
 $("game-body").addEventListener("click", e => {
   if(e.target.closest("#btn-spin")) spin();
   else if(e.target.closest("#btn-pass")){ Turn.next(G.gameId); }
+  else if(e.target.closest("#btn-showcard")){ const t = tableOf(G.gameId); if(t){ G.shownRev[G.gameId] = t.rev; showCard(G.gameId, t); } }
+  else if(e.target.closest("#btn-force")){
+    const t = tableOf(G.gameId);
+    if(t && confirm("Показать карточку на ЭТОМ телефоне? Её увидят все, кто смотрит в экран.")){ G.shownRev[G.gameId] = t.rev; showCard(G.gameId, t); }
+  }
+  else if(e.target.closest("#btn-cancelcard")){ const t = tableOf(G.gameId); if(t){ closeTable(G.gameId, t, "cancel"); renderGame(G.gameId); } }
   else if(e.target.closest("#btn-reset")){ Bank.resetUsed(G.gameId); G.wheel[G.gameId] = []; }
   else if(e.target.closest("#btn-manual")){
     const typed = $("in-manual").value.trim(), sel = $("sel-manual").value;
@@ -1524,7 +1580,7 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
    иначе всё остаётся на этом телефоне (localStorage), как раньше.
    ===================================================================== */
 (function initSync(){
-  const COLS = ["players","scores","schedule","chimes","content","used"];
+  const COLS = ["players","scores","schedule","chimes","content","used","table"];
   const el = $("sync-status");
   const setStatus = (k, msg) => { Sync.status = k; if(el) el.textContent = msg; };
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -1538,13 +1594,14 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
     (st.chimes || []).forEach(a => f["chimes/" + a.id] = a);
     Object.keys(st.content || {}).forEach(g => { if(Array.isArray(st.content[g])) f["content/" + g] = {items: st.content[g]}; });
     Object.keys(st.used || {}).forEach(g => f["used/" + g] = {ids: st.used[g]});
+    Object.keys(st.table || {}).forEach(g => f["table/" + g] = st.table[g]);
     return f;
   };
   const unflatten = docs => {
     const m = docs["meta/main"];
     if(!m || !m.seeded) return null;
     const meta = clone(m); delete meta.seeded;
-    const st = {version: 1, meta, players: {}, scores: {}, schedule: [], chimes: [], content: {}, used: {}, turns: (docs["turns/main"] || {}).map || {}};
+    const st = {version: 1, meta, players: {}, scores: {}, schedule: [], chimes: [], content: {}, used: {}, table: {}, turns: (docs["turns/main"] || {}).map || {}};
     Object.keys(docs).forEach(p => {
       const [col, id] = p.split("/"), d = clone(docs[p]);
       if(col === "players") st.players[id] = d;
@@ -1553,6 +1610,7 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
       else if(col === "chimes") st.chimes.push(d);
       else if(col === "content") st.content[id] = d.items || [];
       else if(col === "used") st.used[id] = d.ids || [];
+      else if(col === "table") st.table[id] = d;
     });
     if(!Object.keys(st.players).length) st.players = defaultState().players;   // документы игроков ещё в пути
     st.schedule.sort((a, b) => a.time.localeCompare(b.time));
