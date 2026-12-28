@@ -1,5 +1,5 @@
 // Офлайн-кэш «Новогоднего штаба»: сначала сеть (чтобы приходили обновления), если сети нет — кэш.
-const CACHE = "nyhq-v2";
+const CACHE = "nyhq-v3";
 const SHELL = ["./", "index.html", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -10,7 +10,12 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   const req = e.request, url = new URL(req.url);
-  if(req.method !== "GET" || url.origin !== location.origin) return;   // база Firebase и CDN идут напрямую
+  if(req.method !== "GET") return;
+  if(url.hostname === "www.gstatic.com" && url.pathname.startsWith("/firebasejs/")){   // версионные скрипты Firebase: из кэша, чтобы грузилось быстро и работало без сети
+    e.respondWith(caches.open(CACHE).then(c => c.match(req).then(r => r || fetch(req).then(res => { c.put(req, res.clone()); return res; }))));
+    return;
+  }
+  if(url.origin !== location.origin) return;   // база Firebase идёт напрямую
   e.respondWith(
     fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
       .catch(() => caches.match(req).then(r => r || caches.match("index.html")))

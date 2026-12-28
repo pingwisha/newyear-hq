@@ -332,12 +332,16 @@ const Store = (() => {
   let state = Backend.load() || defaultState();
   const subs = new Set();
   const notify = () => subs.forEach(f => f(state));
-  Backend.subscribe(s => { if(s){ state = s; notify(); } });
+  // несколько изменений за один такт (очки + ход + карточка) = одна запись, одна отправка, одна перерисовка
+  let queued = false, out = false;
+  const flush = () => { queued = false; Backend.save(state); if(out){ out = false; Sync.out(state); } notify(); };
+  const queue = () => { if(!queued){ queued = true; queueMicrotask(flush); } };
+  Backend.subscribe(s => { if(s){ state = s; queue(); } });
   Backend.save(state);
   return {
     get: () => state,
-    update(fn){ fn(state); Backend.save(state); Sync.out(state); notify(); },
-    replace(s){ state = s; Backend.save(state); notify(); },          // пришло из общей базы
+    update(fn){ fn(state); out = true; queue(); },
+    replace(s){ if(JSON.stringify(s) === JSON.stringify(state)) return; state = s; queue(); },   // пришло из общей базы (без изменений — не трогаем экран)
     subscribe(f){ subs.add(f); return () => subs.delete(f); }
   };
 })();
@@ -359,9 +363,12 @@ const $ = id => document.getElementById(id);
 
 /* ---------- маршрутизация: вкладки и страницы игр ---------- */
 const TABS = ["home","schedule","rating","settings"];
+const VIEW_RENDER = {};   // id вкладки -> функция отрисовки; невидимые вкладки не перерисовываем
+const whenActive = (id, fn) => { VIEW_RENDER[id] = fn; return () => { if($("view-"+id).classList.contains("active")) fn(); }; };
 function setView(id){
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-"+id));
   $("app").scrollTop = 0;
+  if(VIEW_RENDER[id]) VIEW_RENDER[id]();
 }
 function showTab(name){
   if(!TABS.includes(name)) name = "home";
@@ -469,7 +476,7 @@ function askWhoAmI(){
   document.body.appendChild(m);
 }
 
-Store.subscribe(renderHome);
+Store.subscribe(whenActive("home", renderHome));
 setInterval(tickTimer, 1000);
 
 /* ---------- тема ---------- */
@@ -665,7 +672,7 @@ $("btn-admin-in").addEventListener("click", adminPrompt);
   });
 })();
 
-Store.subscribe(renderSettings);
+Store.subscribe(whenActive("settings", renderSettings));
 renderSettings();
 
 /* =====================================================================
@@ -1310,9 +1317,9 @@ function renderRating(){
     : "";
 }
 
-Store.subscribe(renderSchedule); Store.subscribe(renderRating);
+Store.subscribe(whenActive("schedule", renderSchedule)); Store.subscribe(whenActive("rating", renderRating));
 renderSchedule(); renderRating();
-setInterval(renderSchedule, 30000);
+setInterval(() => { if($("view-schedule").classList.contains("active") && !document.hidden) renderSchedule(); }, 30000);
 
 /* =====================================================================
    ПРАЗДНИЧНЫЕ ТАБЛИЧКИ, НАПОМИНАНИЯ, КУРАНТЫ (шаг 10)
@@ -1653,13 +1660,13 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
     return st;
   };
 
-  const loadScript = src => new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });
+  const loadScript = src => new Promise((ok, fail) => { const t = document.createElement("script"); t.src = src; t.async = false; t.onload = ok; t.onerror = fail; document.head.appendChild(t); });   // async=false: грузятся параллельно, выполняются по порядку
   async function getDb(){
     if(window.claude && window.claude.use) return window.claude.use("db").catch(() => null);   // страница внутри claude.ai
     if(!window.FIREBASE_CONFIG) return null;
     try{
       const v = "10.12.2", base = "https://www.gstatic.com/firebasejs/" + v + "/";
-      await loadScript(base + "firebase-app-compat.js"); await loadScript(base + "firebase-firestore-compat.js");
+      await Promise.all([loadScript(base + "firebase-app-compat.js"), loadScript(base + "firebase-firestore-compat.js")]);
       firebase.initializeApp(window.FIREBASE_CONFIG);
       return firebase.firestore();
     }catch(e){ return null; }
@@ -1682,10 +1689,45 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
         else setStatus("error", "⚠️ Не удалось сохранить в общую базу (" + (err && err.code || "ошибка") + ").");
       });
     };
+    // Два телефона могут менять один документ одновременно (очки одного игрока, «использовано», очереди).
+    // Поэтому вместо «записать документ целиком» отправляем только разницу: очки — через increment, списки — arrayUnion.
+    const FV = () => (window.firebase && firebase.firestore && firebase.firestore.FieldValue) || null;
+    const delta = (p, now) => {
+      const fv = FV();
+      if(!fv) return null;
+      const prev = last[p] ? JSON.parse(last[p]) : null;      // нет документа у нас = создаём; всё равно только «слияние», чужое не затираем
+      if(p.startsWith("scores/")){
+        const pv = prev || {}, d = {};
+        for(const k of Object.keys(pv)) if(!(k in now)) return null;
+        for(const k of Object.keys(now)){ const diff = (now[k] || 0) - (pv[k] || 0); if(diff) d[k] = fv.increment(diff); }
+        return Object.keys(d).length ? d : null;
+      }
+      if(p.startsWith("used/")){
+        const a = (prev && prev.ids) || [], b = now.ids || [];
+        if(!a.every(x => b.includes(x))) return null;
+        const add = b.filter(x => !a.includes(x));
+        return add.length ? {ids: fv.arrayUnion(...add)} : null;
+      }
+      if(p === "turns/main"){
+        const pm = (prev && prev.map) || {}, nm = now.map || {}, d = {};
+        for(const k of Object.keys(pm)) if(!(k in nm)) return null;
+        for(const k of Object.keys(nm)) if(pm[k] !== nm[k]) d[k] = nm[k];
+        return Object.keys(d).length ? {map: d} : null;
+      }
+      return null;
+    };
     Sync.out = st => {
       if(!ready || readonly) return;
       const flat = flatten(st);
-      Object.keys(flat).forEach(p => { const str = JSON.stringify(flat[p]); if(last[p] !== str){ last[p] = str; write(p, JSON.parse(str)); } });
+      Object.keys(flat).forEach(p => {
+        const str = JSON.stringify(flat[p]);
+        if(last[p] === str) return;
+        const d = delta(p, flat[p]);
+        last[p] = str;
+        if(d){
+          chain[p] = (chain[p] || Promise.resolve()).then(() => db.doc(p).set(d, {merge: true})).catch(err => { if(err && err.code === "permission-denied"){ readonly = true; setStatus("readonly", "⚠️ Нет права записи в общую базу. Проверь правила базы данных в Firebase."); } else setStatus("error", "⚠️ Не удалось сохранить в общую базу (" + (err && err.code || "ошибка") + ")."); });
+        } else write(p, JSON.parse(str));
+      });
       Object.keys(last).forEach(p => { if(!(p in flat)){ delete last[p]; write(p, null); } });
     };
 
