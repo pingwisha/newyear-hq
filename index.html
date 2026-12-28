@@ -32,13 +32,13 @@
   --nav:rgba(255,255,255,.94); --on-accent:#fff;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%}
+html,body{margin:0;height:100%;overflow:hidden}
 body{
   font-family:var(--font); font-size:18px; line-height:1.4; color:var(--text);
   background:linear-gradient(160deg,var(--bg-1),var(--bg-2)) fixed;
   overscroll-behavior-y:contain;
 }
-#app{width:100%;max-width:900px;margin:0 auto;min-height:100%;padding:16px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+#app{position:fixed;top:0;bottom:0;left:0;right:0;width:100%;max-width:900px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
 .view{display:none;animation:fade .25s ease}
 .view.active{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -59,7 +59,7 @@ h2{font-size:1.2rem;margin:1.2em 0 .5em}
 .switch input:checked+span{background:var(--accent)}
 .switch input:checked+span:before{transform:translateX(24px)}
 /* нижняя панель */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--nav);border-top:1px solid var(--card-b);
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;transform:translateZ(0);background:var(--nav);border-top:1px solid var(--card-b);
   padding-bottom:env(safe-area-inset-bottom);backdrop-filter:blur(8px)}
 nav .in{max-width:900px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr);height:var(--nav-h)}
 nav button{background:none;border:0;color:var(--muted);font:inherit;font-size:.72rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer}
@@ -361,7 +361,7 @@ const $ = id => document.getElementById(id);
 const TABS = ["home","schedule","rating","settings"];
 function setView(id){
   document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-"+id));
-  window.scrollTo(0,0);
+  $("app").scrollTop = 0;
 }
 function showTab(name){
   if(!TABS.includes(name)) name = "home";
@@ -837,7 +837,7 @@ const Turn = {
    ===================================================================== */
 const WHEEL_COLORS = ["#e63946","#f4a261","#e9c46a","#2a9d8f","#457b9d","#9b5de5","#f15bb5","#00bbf9"];
 const WHEEL_MAX = 12;   // максимум секторов на колесе; выполненные убираются, на их место встают ещё не выпадавшие
-const G = { open: null, shownRev: {}, endedRev: {}, gameId: null, spinning: false, cardOpen: false, angle: 0, manual: false, q: {}, wheel: {}, prev: {}, seen: {} };
+const G = { proxy: {}, open: null, shownRev: {}, endedRev: {}, gameId: null, spinning: false, cardOpen: false, angle: 0, manual: false, q: {}, wheel: {}, prev: {}, seen: {} };
 const mod = (a, n) => ((a % n) + n) % n;
 const sectorColor = (i, n) => {
   let c = WHEEL_COLORS[i % WHEEL_COLORS.length];
@@ -924,16 +924,17 @@ function renderGame(id){
   body.innerHTML = `
     <div class="turn">Очередь: <b>${esc(cur.avatar||"🙂")} ${esc(cur.name)}</b>
       <button class="linkbtn" id="btn-pass">передать ход</button></div>
-    ${tb && tb.open ? tableBanner(id, tb) : items.length ? `
+    ${tb && tb.open ? tableBanner(id, tb) : ""}
+    ${items.length ? `
       <div class="wheel-wrap"><div class="pointer"></div><canvas id="wheel"></canvas><div class="hub">🎄</div></div>
       <div class="center muted" style="font-size:.9rem">Осталось заданий: ${left}</div>
-      <div class="center"><button class="btn big" id="btn-spin">🎡 Крутить</button></div>`
+      <div class="center"><button class="btn big" id="btn-spin" ${tb && tb.open ? "disabled" : ""}>🎡 Крутить</button></div>`
     : `<div class="card center"><div style="font-size:1.2rem;margin-bottom:10px">🎉 Все задания в этой игре выполнены!</div>
         <button class="btn" id="btn-reset">Начать заново</button></div>`}
     ${tb && tb.open ? "" : manualBlock}
-    ${Admin.peek() ? `<details class="peek"><summary>👑 Все задания этой игры (видно только админу)</summary>
+    ${Admin.peek() && id !== "whoami" ? `<details class="peek"><summary>👑 Все задания этой игры (видно только админу)</summary>
       <ol>${bank.map(i => `<li class="${used.includes(i.id)?"used":""}">${esc(i.text)}</li>`).join("")}</ol></details>` : ""}`;
-  if(items.length && !(tb && tb.open)){
+  if(items.length){
     const cv = $("wheel");
     drawWheel(cv, g.name, Math.min(Math.max(innerWidth - 56, 200), 340), items.length);
     cv.style.transform = `rotate(${G.angle}deg)`;
@@ -950,6 +951,7 @@ function tableBanner(gid, t){
   return `<div class="card center" style="font-size:1.1rem">
       <div style="margin-bottom:12px">${msg}</div>
       ${mine ? `<button class="btn" id="btn-showcard">👀 Показать карточку</button>` : `
+        ${Admin.peek() && r.who === "performer" ? `<button class="btn ghost sm" id="btn-admingate">👑 Посмотреть как ведущий</button><br>` : ""}
         <button class="linkbtn" id="btn-force" style="opacity:.5">общий телефон? показать здесь</button>`}
       <div style="margin-top:10px"><button class="linkbtn" id="btn-cancelcard" style="opacity:.5">карточка зависла — закрыть</button></div>
     </div>`;
@@ -996,7 +998,7 @@ function reveal(gid, item, sector){
   if(item.custom) copy.custom = true;
   Store.update(s => {
     s.table = s.table || {};
-    s.table[gid] = {rev: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), open: true, turnId: turn.id, item: copy, sector, shown};
+    s.table[gid] = {rev: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), open: true, turnId: turn.id, by: Me.id() || "", item: copy, sector, shown};
   });
   if(!canSee(gid, tableOf(gid))) toast(r.who === "others" ? "🙈 Карточку видят остальные" : "🤫 Карточка у " + turn.name);
 }
@@ -1006,13 +1008,35 @@ function syncTable(){
   if(G.open){ const t = tb[G.open.gid]; if(!t || !t.open || t.rev !== G.open.rev) G.open.close(); }
   Object.keys(tb).forEach(gid => {
     const t = tb[gid], r = RULES[gid] || {};
-    if(t.open && !G.open && !G.spinning && G.shownRev[gid] !== t.rev && canSee(gid, t) && Me.id()){
-      G.shownRev[gid] = t.rev; showCard(gid, t);
+    if(!gameById(gid) || gameById(gid).kind !== "wheel") return;
+    if(t.open && !G.open && !G.spinning && G.shownRev[gid] !== t.rev && Me.id()){
+      if(canSee(gid, t)){
+        G.shownRev[gid] = t.rev;
+        if(t.by !== Me.id()){ try{ Sound.ding(); navigator.vibrate && navigator.vibrate([200, 100, 200]); }catch(e){} }   // пришла моя карточка
+        showCard(gid, t);
+      } else if(Admin.peek() && r.who === "performer"){ G.shownRev[gid] = t.rev; adminGate(gid, t); }
     }
     if(!t.open && t.ended === "done" && G.endedRev[gid] !== t.rev){
       G.endedRev[gid] = t.rev;
       if(r.fresh){ G.prev[gid] = G.wheel[gid] || []; G.wheel[gid] = []; G.seen[gid] = false; }
     }
+  });
+}
+// админ-ведущий может подсмотреть чужое задание, но может и отказаться
+function adminGate(gid, t){
+  const who = Store.get().players[t.turnId] || {name: "?"};
+  G.cardOpen = true;
+  const w = document.createElement("div"); w.className = "flipwrap";
+  w.innerHTML = `<div class="card" style="text-align:center;max-width:380px;font-size:1.2rem;background:var(--bg-1)">
+    <div>🤫 Это задание для: <b>${esc(who.name)}</b>.<br>Остальные не смотрят!</div>
+    <div class="acts" style="justify-content:center"><button class="btn" data-g="see">👑 Посмотреть</button><button class="btn ghost" data-g="no">Закрыть</button></div></div>`;
+  document.body.appendChild(w);
+  const close = () => { w.remove(); G.cardOpen = false; G.open = null; };
+  G.open = {gid, rev: t.rev, close};
+  w.addEventListener("click", e => {
+    const b = e.target.closest("[data-g]"); if(!b) return;
+    close();
+    if(b.dataset.g === "see") showCard(gid, t); else renderGame(gid);
   });
 }
 function closeTable(gid, t, ended){
@@ -1095,10 +1119,14 @@ Store.subscribe(syncTable);
 const shuffle = a => { a = a.slice(); for(let i = a.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
 
 function renderQA(g){
-  const gid = g.id, cur = Turn.current(gid), q = G.q[gid];
+  const gid = g.id, cur = Turn.current(gid), tb = tableOf(gid), q = tb && tb.open ? tb : null;
   const players = Object.values(Store.get().players);
-  let h = `<div class="turn">Очередь: <b>${esc(cur.avatar||"🙂")} ${esc(cur.name)}</b>
+  const asker = q ? (Store.get().players[q.turnId] || cur) : cur;
+  const canAct = !!q && (Me.id() === q.turnId || Admin.on() || G.proxy[gid] === q.rev);   // отвечает только тот, чья очередь
+  let h = `<div class="turn">Очередь: <b>${esc(asker.avatar||"🙂")} ${esc(asker.name)}</b>
     ${q ? "" : `<button class="linkbtn" data-qa="pass">передать ход</button>`}</div>`;
+  const watch = (q && !canAct && g.kind !== "riddles" && q.picked === null)
+    ? `<div class="muted center" style="margin:6px 0">Отвечает ${esc(asker.name)}. Не подсказывай! <button class="linkbtn" data-qa="proxy" style="opacity:.6">общий телефон: отвечать здесь</button></div>` : "";
   if(!q){
     h += `<div class="center"><button class="btn big" data-qa="next">${g.kind === "riddles" ? "🧩 Следующая загадка" : "▶ Следующий вопрос"}</button></div>`;
   } else if(g.kind === "riddles"){
@@ -1110,16 +1138,16 @@ function renderQA(g){
       <button class="btn ghost sm" data-qa="win" data-pid="">Никто</button></div>`;
     h += `</div>`;
   } else if(g.kind === "quiz"){
-    h += `<div class="card"><div class="qbox">${esc(q.item.text)}</div>` +
+    h += watch + `<div class="card"><div class="qbox">${esc(q.item.text)}</div>` +
       q.opts.map((o, i) => {
         const cls = q.picked === null ? "" : o.ok ? "ok" : (q.picked === i ? "bad" : "");
-        return `<button class="opt ${cls}" data-qa="pick" data-i="${i}" ${q.picked !== null ? "disabled" : ""}>${esc(o.t)}</button>`;
+        return `<button class="opt ${cls}" data-qa="pick" data-i="${i}" ${q.picked !== null || !canAct ? "disabled" : ""}>${esc(o.t)}</button>`;
       }).join("");
     if(q.picked !== null) h += `<div class="center">${q.opts[q.picked].ok ? "✅ Верно! +1 балл" : "❌ Не угадал(а)"}<br><br><button class="btn" data-qa="after">Дальше →</button></div>`;
     h += `</div>`;
   } else { // truefalse
-    h += `<div class="card"><div class="qbox">${esc(q.item.text)}</div>`;
-    if(q.picked === null) h += `<div class="tfrow"><button class="btn" data-qa="tf" data-v="1">👍 Верю</button><button class="btn ghost" data-qa="tf" data-v="0">👎 Не верю</button></div>`;
+    h += watch + `<div class="card"><div class="qbox">${esc(q.item.text)}</div>`;
+    if(q.picked === null) h += `<div class="tfrow"><button class="btn" data-qa="tf" data-v="1" ${canAct ? "" : "disabled"}>👍 Верю</button><button class="btn ghost" data-qa="tf" data-v="0" ${canAct ? "" : "disabled"}>👎 Не верю</button></div>`;
     else {
       const ok = q.picked === q.item.answer;
       h += `<div class="ans">${q.item.answer ? "Это правда" : "Это вымысел"}</div>
@@ -1138,40 +1166,48 @@ function renderQA(g){
 $("game-body").addEventListener("click", e => {
   const b = e.target.closest("[data-qa]");
   if(!b) return;
-  const gid = G.gameId, g = gameById(gid), q = G.q[gid], act = b.dataset.qa, cur = Turn.current(gid);
+  const gid = G.gameId, g = gameById(gid), tb = tableOf(gid), q = tb && tb.open ? tb : null, act = b.dataset.qa, cur = Turn.current(gid);
   if(act === "pass"){ Turn.next(gid); return; }
   if(act === "next"){
+    if(q) return;
     const p = Bank.pick(gid);
     if(!p){ toast("В этой игре нет вопросов"); return; }
     if(p.reset) toast("Вопросы закончились — начинаем круг заново");
-    G.q[gid] = { item: p.item, picked: null, shown: false };
-    if(g.kind === "quiz") G.q[gid].opts = shuffle(p.item.options.map((t, i) => ({t, ok: i === p.item.correct})));
-    renderGame(gid); return;
+    const it = {id: p.item.id, text: p.item.text};
+    if(p.item.answer !== undefined) it.answer = p.item.answer;
+    if(p.item.explain) it.explain = p.item.explain;
+    const doc = {rev: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), open: true, turnId: cur.id, by: Me.id() || "", item: it, picked: null, shown: false};
+    if(g.kind === "quiz") doc.opts = shuffle(p.item.options.map((t, i) => ({t, ok: i === p.item.correct})));
+    Store.update(s => { s.table = s.table || {}; s.table[gid] = doc; });
+    return;
   }
   if(!q) return;
-  if(act === "show"){ q.shown = true; Sound.flip(); renderGame(gid); }
+  const asker = Store.get().players[q.turnId] || cur;
+  const canAct = Me.id() === q.turnId || Admin.on() || G.proxy[gid] === q.rev;
+  if(act === "proxy"){ G.proxy[gid] = q.rev; renderGame(gid); return; }
+  if(act === "show"){ Store.update(s => { const c = s.table[gid]; if(c && c.rev === q.rev) c.shown = true; }); Sound.flip(); }
   else if(act === "win"){
     const pid = b.dataset.pid;
-    delete G.q[gid];
     if(pid){ Scores.add(pid, gid, 1); Sound.ding(); }
-    Bank.markUsed(gid, q.item.id); Turn.next(gid);
+    Bank.markUsed(gid, q.item.id); Turn.next(gid); closeTable(gid, q, "done");
   }
   else if(act === "pick" || act === "tf"){
-    if(q.picked !== null) return;
-    let ok;
-    if(act === "pick"){ q.picked = +b.dataset.i; ok = q.opts[q.picked].ok; }
-    else { q.picked = b.dataset.v === "1"; ok = q.picked === q.item.answer; }
-    if(ok){ Sound.ding(); Scores.add(cur.id, gid, 1); } else { Sound.bad(); }
-    Bank.markUsed(gid, q.item.id);   // обновит экран
-    renderGame(gid);
+    if(q.picked !== null || !canAct) return;
+    let picked, ok;
+    if(act === "pick"){ picked = +b.dataset.i; ok = q.opts[picked].ok; }
+    else { picked = b.dataset.v === "1"; ok = picked === q.item.answer; }
+    if(ok){ Sound.ding(); Scores.add(asker.id, gid, 1); } else { Sound.bad(); }
+    Store.update(s => { const c = s.table[gid]; if(c && c.rev === q.rev && c.picked === null) c.picked = picked; });
+    Bank.markUsed(gid, q.item.id);
   }
-  else if(act === "after"){ delete G.q[gid]; Turn.next(gid); }
+  else if(act === "after"){ Turn.next(gid); closeTable(gid, q, "done"); }
 });
 
 $("game-body").addEventListener("click", e => {
   if(e.target.closest("#btn-spin")) spin();
   else if(e.target.closest("#btn-pass")){ Turn.next(G.gameId); }
   else if(e.target.closest("#btn-showcard")){ const t = tableOf(G.gameId); if(t){ G.shownRev[G.gameId] = t.rev; showCard(G.gameId, t); } }
+  else if(e.target.closest("#btn-admingate")){ const t = tableOf(G.gameId); if(t && !G.open) adminGate(G.gameId, t); }
   else if(e.target.closest("#btn-force")){
     const t = tableOf(G.gameId);
     if(t && confirm("Показать карточку на ЭТОМ телефоне? Её увидят все, кто смотрит в экран.")){ G.shownRev[G.gameId] = t.rev; showCard(G.gameId, t); }
