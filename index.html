@@ -185,6 +185,30 @@ details.peek li.used{opacity:.45;text-decoration:line-through}
 .tfrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav-h) + 20px);transform:translateX(-50%);z-index:120;background:var(--accent);color:var(--on-accent);
   padding:10px 18px;border-radius:14px;font-weight:700;max-width:90vw;text-align:center}
+
+/* тип В: Бункер, Шпион, Имаджинариум */
+.bk-pl{margin:10px 0;padding:12px}.bk-pl.me{border-color:var(--accent)}.bk-pl.out{opacity:.55}
+.bk-h{margin-bottom:8px}
+.bk-cards{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bk-c{font:inherit;color:var(--text);text-align:left;border-radius:12px;padding:8px 10px;min-height:76px;border:1px solid var(--card-b);background:var(--card);display:flex;flex-direction:column;gap:2px}
+.bk-c small{color:var(--muted);font-size:.72rem}.bk-c b{font-size:1rem;line-height:1.2}.bk-c em{font-size:.7rem;color:var(--muted);font-style:normal;margin-top:auto}
+.bk-c.open{background:rgba(245,196,81,.2);border-color:var(--accent)}
+.bk-c.shut{align-items:center;justify-content:center;opacity:.6}.bk-c.shut b{font-size:1.6rem}
+.bk-c.mine{cursor:pointer;border-style:dashed}.bk-c.mine[disabled]{cursor:default;opacity:.85}
+.sp-timer{font-size:3rem;font-weight:800;color:var(--accent);font-variant-numeric:tabular-nums;line-height:1}
+.sp-card{font-size:1.7rem;font-weight:800;text-align:center;padding:18px 8px;border-radius:16px;background:rgba(245,196,81,.18);border:2px solid var(--accent)}
+.sp-card small{display:block;font-size:.95rem;font-weight:400;margin-top:6px}.sp-card.spy{background:rgba(184,58,46,.3);border-color:#ff9d92}
+.sp-locs{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.chip-b{font:inherit;font-size:.85rem;color:var(--text);background:var(--card);border:1px solid var(--card-b);border-radius:20px;padding:8px 12px;cursor:pointer;min-height:40px}
+.chip-b.sel{background:var(--accent);color:var(--on-accent);font-weight:700}
+.im-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.im-btn{padding:0;border:3px solid transparent;border-radius:12px;background:none;cursor:pointer;font:inherit;color:var(--text)}
+.im-btn.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.im-btn[disabled]{opacity:.4;cursor:default}
+.im-card{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px}
+.im-card.ph{display:grid;place-items:center;font-size:2.4rem}
+.im-res{text-align:center}.im-res.host .im-card{box-shadow:0 0 0 3px var(--accent)}.im-own{font-size:.8rem;font-weight:700;margin-top:4px}
+.im-grid.b{grid-template-columns:repeat(2,1fr)}
+@media(min-width:560px){.im-grid{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
 <body>
@@ -288,10 +312,12 @@ const GAMES = [
   {id:"whoami",       name:"Кто я?",           icon:"🎭", kind:"wheel"},
   {id:"flip",         name:"Перевёртыши",      icon:"🔄", kind:"wheel"},
   {id:"chimes",       name:"Новогодние куранты", icon:"🔔", kind:"chimes"},
-  {id:"toast",        name:"Тост-конструктор", icon:"🥂", kind:"wheel"},
   {id:"truefalse",    name:"Правда или вымысел", icon:"🤥", kind:"truefalse"},
-  {id:"associations", name:"Ассоциации за 10 секунд", icon:"⚡", kind:"wheel"}
+  {id:"spy",          name:"Шпион",            icon:"🕵️", kind:"spy"},
+  {id:"imag",         name:"Имаджинариум",     icon:"🎴", kind:"imag"},
+  {id:"bunker",       name:"Бункер",           icon:"🚪", kind:"bunker"}
 ];
+const OLD_GAMES = ["toast","associations"];   // убраны 2026-12-29 (шаг 20)
 const gameById = id => GAMES.find(g => g.id === id);
 
 const Backend = {
@@ -322,7 +348,8 @@ function defaultState(){
       {id:"s3", time:"23:55", title:"Речь",      game:null}
     ],
     content: {},                      // content[gameId] = [задания] — заполняется на шаге 8
-    table: {}                         // table[gameId] = открытая карточка колеса (видят только те, кому можно)
+    table: {},                        // table[gameId] = открытая карточка колеса (видят только те, кому можно)
+    rooms: {}, hand: {}, acts: {}     // игры типа В: публичное состояние, личные карты, действия игроков (см. «ТИП В»)
   };
 }
 
@@ -348,7 +375,7 @@ const Store = (() => {
 
 const Scores = {
   game(pid, gid){ return (Store.get().scores[pid] || {})[gid] || 0; },
-  total(pid){ return Object.values(Store.get().scores[pid] || {}).reduce((a,b) => a+b, 0); },
+  total(pid){ const sc = Store.get().scores[pid] || {}; return GAMES.reduce((a, g) => a + (sc[g.id] || 0), 0); },
   add(pid, gid, pts){ Store.update(s => { const p = s.scores[pid] = s.scores[pid] || {}; p[gid] = (p[gid]||0) + pts; }); }
 };
 
@@ -458,6 +485,19 @@ $("home-games").addEventListener("click", e => {
   const b = e.target.closest("[data-game]");
   if(b) location.hash = "game/" + b.dataset.game;
 });
+
+/* Шаг 20: «Тост-конструктор» и «Ассоциации» убраны, их баллы и данные сбрасываются (решение Мэри 2026-12-29). */
+function purgeOldGames(){
+  const s = Store.get();
+  const stale = OLD_GAMES.some(g => (s.content || {})[g] || (s.used || {})[g] || (s.turns || {})[g] || (s.table || {})[g]) ||
+    Object.values(s.scores || {}).some(sc => OLD_GAMES.some(g => g in sc));
+  if(!stale) return;
+  Store.update(st => {
+    OLD_GAMES.forEach(g => { ["content","used","turns","table"].forEach(k => { if(st[k]) delete st[k][g]; }); Object.values(st.scores || {}).forEach(sc => delete sc[g]); });
+    (st.schedule || []).forEach(e => { if(OLD_GAMES.includes(e.game)) e.game = null; });
+  });
+}
+Store.subscribe(() => { if(Sync.status === "ok" || Sync.status === "local") purgeOldGames(); });
 
 /* ---------- «Кто ты?» при первом запуске ---------- */
 function askWhoAmI(){
@@ -747,14 +787,6 @@ const SEED = {
     ["Добрый великан медленно шёл по тонкому льду","Злой карлик быстро бежал по толстой земле"],
     ["В полночь друзья расстались и загрустили","В полдень враги встретились и обрадовались"]
   ].map((p,i) => ({id:"fl"+(i+1), text:p[0], answer:p[1]})),
-  toast: [
-    "ёлка, мандарин, мечта","снег, семья, чудо","подарок, смех, звезда","салют, тепло, друзья","часы, желание, здоровье",
-    "шарик, конфетти, счастье","гирлянда, улыбка, удача","сугроб, пельмени, любовь","хлопушка, путешествие, радость",
-    "бенгальский огонь, дом, мир","оливье, мороз, дружба","звон бокалов, надежда, новые планы"
-  ].map((t,i) => ({id:"to"+(i+1), text:"Тост со словами: "+t})),
-  associations: [
-    "Зима","Подарок","Ёлка","Праздник","Мандарин","Снег","Дед Мороз","Каникулы","Салют","Семья","Гирлянда","Холод"
-  ].map((t,i) => ({id:"as"+(i+1), text:"Назови 5 ассоциаций со словом «"+t+"»", sec:10})),
   riddles: [
     ["Зимой и летом одним цветом. Что это?","Ёлка"],
     ["Без рук, без ног, а рисует. Что это?","Мороз"],
@@ -920,6 +952,7 @@ function renderGame(id){
   const g = gameById(id), body = $("game-body");
   if(g.kind === "quiz" || g.kind === "riddles" || g.kind === "truefalse") return renderQA(g);
   if(g.kind === "chimes") return renderChimes(g);
+  if(g.kind === "bunker" || g.kind === "spy" || g.kind === "imag") return renderParty(g);
   if(g.kind !== "wheel") return;
   const cur = Turn.current(id), bank = Bank.items(id), used = Bank.used(id), tb = tableOf(id);
   const items = wheelItems(id), left = bank.length - used.filter(u => bank.some(b => b.id === u)).length;
@@ -983,16 +1016,14 @@ function spin(){
 
 /* Кто видит карточку (работает между телефонами через Store.table):
    performer — только исполнитель (Крокодил, Фанты); others — все, КРОМЕ того, чья очередь (Кто я?);
-   all — все (Перевёртыши, Тосты, Ассоциации). winner — очки получает тот, кого выберут.
+   all — все (Перевёртыши). winner — очки получает тот, кого выберут.
    Карточка живёт в Store.table[gameId] = {rev, open, turnId, item, sector, shown, ended}.
    Каждый телефон сам решает, показывать ли её (canSee); остальным показывается только плашка без текста. */
 const RULES = {
   crocodile: {who:"performer"},
   forfeits:  {who:"performer"},
   whoami:    {who:"others", done:"🎉 Угадал(а)! (+1)", skip:"Сдаюсь", fresh:true, max:6},
-  flip:      {who:"all", winner:true},
-  toast:     {who:"all"},
-  associations: {who:"all"}
+  flip:      {who:"all", winner:true}
 };
 const tableOf = gid => (Store.get().table || {})[gid] || null;
 function canSee(gid, t){
@@ -1495,10 +1526,444 @@ $("set-admin").addEventListener("click", e => {
 });
 
 /* =====================================================================
+   ТИП В: «личные» игры — Бункер, Шпион, Имаджинариум (шаги 16–19)
+   Общая основа (шаг 16). В общей базе у каждой игры три документа:
+     rooms/<игра> — публичное состояние раунда (этап, раунд, итоги);
+     hand/<игра>  — личные карты по игрокам {playerId: …}; телефон рисует только свою, чужие — рубашкой;
+     acts/<игра>  — действия игроков, у каждого свой ключ (o_<id> открытые карты, v_<id> голос, p_<id> выложенная карта, a_<id> обвинение),
+                    поэтому два телефона не затирают друг друга.
+   Скрытность — на уровне экрана (в базе данные открыты, как и у карточек колеса).
+   Итог подводит телефон того, кто сделал последнее действие; на случай гонки у всех есть кнопка «Подвести итог».
+   ===================================================================== */
+const PT = { reveal: {}, sel: null, guess: null };   // состояние экрана ЭТОГО телефона
+const Party = {
+  ids: () => Object.keys(Store.get().players),
+  pl: id => Store.get().players[id] || {id, name: "?", avatar: "🙂"},
+  nm: id => { const p = Party.pl(id); return (p.avatar || "🙂") + " " + p.name; },
+  room: g => (Store.get().rooms || {})[g] || null,
+  hand: (g, pid) => (((Store.get().hand || {})[g]) || {})[pid],
+  // действия считаются, только если они из ЭТОЙ партии (в базе документы приходят порознь: новая комната + старые голоса)
+  acts: g => { const a = (Store.get().acts || {})[g] || {}, r = Party.room(g); return r && a._g === r.gen ? a : {}; },
+  // голоса привязаны к «жетону» раунда: значение «жетон:выбор»; чужие жетоны игнорируем
+  tk: (acts, key, token) => { const v = acts[key]; if(typeof v !== "string") return undefined; const i = v.indexOf(":"); return v.slice(0, i) === String(token) ? v.slice(i + 1) : undefined; },
+  cfg: () => Object.assign({bunkerPts: 1, spyMin: 8}, Store.get().meta.party || {}),
+  // новая партия: заменяем комнату целиком, личные карты и действия
+  begin(g, room, hands){
+    Store.update(s => {
+      s.rooms = s.rooms || {}; s.hand = s.hand || {}; s.acts = s.acts || {};
+      const old = s.rooms[g];
+      const gen = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      s.rooms[g] = Object.assign({step: (old ? old.step || 0 : 0) + 1, by: Me.id() || "", gen, vt: 1}, room);
+      s.hand[g] = hands || {}; s.acts[g] = {_g: gen};
+    });
+  },
+  patch(g, fn){ Store.update(s => { const r = (s.rooms || {})[g]; if(r){ fn(r, s); r.step = (r.step || 0) + 1; } }); },
+  act(g, k, v){ Store.update(s => { s.acts = s.acts || {}; const a = s.acts[g] = s.acts[g] || {}; if((s.rooms[g] || {}).gen) a._g = s.rooms[g].gen; if(v === null || v === undefined) delete a[k]; else a[k] = v; }); },
+  dropActs(s, g, prefix){ const a = (s.acts || {})[g] || {}; Object.keys(a).forEach(k => { if(k.startsWith(prefix)) delete a[k]; }); },
+  names: a => a.map(Party.nm).join(", ")
+};
+const ptNeedMe = () => { if(!Me.id()){ toast("Сначала выбери, кто ты (Настройки)"); return true; } return false; };
+
+/* ---------- стартовая база ---------- */
+SEED.bunker = [].concat(
+  ["Хирург","Повар","Электрик","Учитель","Инженер-строитель","Фермер","Программист","Слесарь","Психолог","Пекарь","Ветеринар","Военный врач","Музыкант","Водитель-дальнобойщик","Биолог","Охотник"].map(t => ({cat:"prof", text:t})),
+  ["Отличное здоровье","Аллергия на пыль","Астма","Плохое зрение, очков нет","Бессонница","Хромает на одну ногу","Железные нервы","Боится замкнутых пространств","Диабет, нужен инсулин","Раньше был спортсменом","Отличный иммунитет","Часто простужается"].map(t => ({cat:"health", text:t})),
+  ["Играет на гитаре","Вышивает крестиком","Выращивает помидоры","Знает 100 анекдотов","Шахматы","Ходит в походы","Печёт торты","Рассказывает сказки","Умеет шить","Коллекционирует марки","Рыбалка","Пишет стихи"].map(t => ({cat:"hobby", text:t})),
+  ["Чемодан консервов","Аптечка","Набор инструментов","Семена овощей","Радиоприёмник","Генератор","Запас свечей и спичек","Тёплые одеяла","Ящик шоколада","Карта местности","Мешок гречки","Ящик воды"].map(t => ({cat:"bag", text:t})),
+  ["Грядёт ледниковый период: на улице −60°, зима продлится несколько лет.","Метеорит упал на Землю, небо закрыто пылью, снаружи нечем дышать.","Пандемия неизвестного вируса: снаружи опасно, помощь не придёт.","Ядерная зима: снаружи радиация, выходить можно только через год.","Потоп: уровень океана поднялся, бункер — единственное сухое место.","Солнечная буря выжгла всю электронику, мир вернулся в каменный век.","Зомби-апокалипсис: толпы бродят снаружи, бункер надо удерживать.","Нашествие гигантских мутантов-кроликов: они съели всю еду на планете."].map(t => ({cat:"scen", text:t}))
+).map((x, i) => Object.assign({id: "bk" + (i + 1)}, x));
+
+SEED.spy = [
+  ["Больница", ["Хирург","Пациент","Медсестра","Санитар","Терапевт","Посетитель","Охранник"]],
+  ["Школа", ["Учитель","Ученик","Директор","Уборщица","Охранник","Физрук","Родитель"]],
+  ["Самолёт", ["Пилот","Бортпроводница","Пассажир","Бизнесмен","Багажист","Турист","Диспетчер"]],
+  ["Цирк", ["Клоун","Дрессировщик","Акробат","Фокусник","Зритель","Кассир","Силач"]],
+  ["Ресторан", ["Официант","Повар","Гость","Администратор","Музыкант","Критик","Посудомойщик"]],
+  ["Пляж", ["Спасатель","Отдыхающий","Продавец мороженого","Сёрфер","Фотограф","Турист","Ребёнок с ведёрком"]],
+  ["Космическая станция", ["Командир","Бортинженер","Космический турист","Врач","Робот-помощник","Астрофизик","Повар"]],
+  ["Библиотека", ["Библиотекарь","Читатель","Студент","Писатель","Охранник","Школьник","Реставратор"]],
+  ["Театр", ["Актёр","Режиссёр","Зритель","Гардеробщик","Суфлёр","Костюмер","Критик"]],
+  ["Поезд", ["Машинист","Проводник","Пассажир","Контролёр","Продавец чая","Турист","Ребёнок"]],
+  ["Банк", ["Кассир","Клиент","Охранник","Директор","Инкассатор","Консультант","Грабитель"]],
+  ["Зоопарк", ["Смотритель","Посетитель","Ветеринар","Продавец воздушных шаров","Экскурсовод","Ребёнок","Фотограф"]],
+  ["Подводная лодка", ["Капитан","Штурман","Кок","Акустик","Моряк","Механик","Радист"]],
+  ["Университет", ["Профессор","Студент","Декан","Лаборант","Вахтёр","Абитуриент","Аспирант"]],
+  ["Магазин игрушек", ["Продавец","Ребёнок","Родитель","Кассир","Дед Мороз","Охранник","Грузчик"]],
+  ["Ёлочный базар", ["Продавец ёлок","Покупатель","Дед Мороз","Ребёнок","Грузчик","Лесник","Сторож"]],
+  ["Пиратский корабль", ["Капитан","Штурман","Кок","Юнга","Пленник","Попугай-наблюдатель","Боцман"]],
+  ["Ледовый каток", ["Фигурист","Тренер","Новичок","Продавец горячего чая","Охранник","Прокатчик коньков","Зритель"]],
+  ["Полярная станция", ["Начальник","Метеоролог","Радист","Повар","Полярник","Механик","Врач"]],
+  ["Свадьба", ["Жених","Невеста","Тамада","Гость","Фотограф","Официант","Тёща"]]
+].map((p, i) => ({id: "sp" + (i + 1), text: p[0], roles: p[1]}));
+
+/* ---------- общие кусочки интерфейса ---------- */
+const ptTurn = txt => `<div class="turn">Очередь: <b>${txt}</b></div>`;
+const ptCard = (title, body) => `<div class="card"><h2 style="margin-top:0">${title}</h2>${body}</div>`;
+function renderParty(g){
+  const a = document.activeElement, box = $("game-body");
+  if(a && box.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName)) return;   // не мешаем печатать
+  if(g.kind === "bunker") renderBunker(g); else if(g.kind === "spy") renderSpy(g); else renderImag(g);
+}
+
+/* =====================================================================
+   БУНКЕР (шаг 17)
+   ===================================================================== */
+const BK_CATS = [["prof","Профессия","💼"],["health","Здоровье","🩺"],["hobby","Хобби","🎨"],["bag","Багаж","🎒"]];
+const BK_NAMES = {prof:"Профессия", health:"Здоровье", hobby:"Хобби", bag:"Багаж", scen:"Сценарий"};
+
+function bunkerStart(){
+  const ids = Party.ids(), items = Bank.items("bunker"), n = ids.length, hands = {};
+  ids.forEach(id => hands[id] = []);
+  BK_CATS.forEach(([c]) => {
+    const pool = shuffle(items.filter(i => i.cat === c));
+    ids.forEach((id, k) => hands[id].push({c, t: pool.length ? pool[k % pool.length].text : "—"}));   // без повторов, если в админке ≥ игроков карт
+  });
+  const sc = shuffle(items.filter(i => i.cat === "scen"))[0];
+  Party.begin("bunker", {stage: "play", round: 1, alive: ids.slice(), size: Math.ceil(n / 2), cands: null, dropped: [], log: [],
+    scenario: sc ? sc.text : "Наступил апокалипсис, и на всех места в бункере не хватит."}, hands);
+}
+const bkAllOpened = (room, acts) => room.alive.every(id => (acts["o_" + id] || []).length >= room.round);
+function bunkerEliminate(pid, entry){
+  const room = Party.room("bunker"); if(!room || (room.stage !== "vote" && room.stage !== "tie") || !room.alive.includes(pid)) return;
+  let winners = null;
+  Party.patch("bunker", (r, s) => {
+    r.alive = r.alive.filter(x => x !== pid); r.dropped = (r.dropped || []).concat(pid); r.cands = null;
+    r.log = (r.log || []).concat(Object.assign({round: r.round, out: pid}, entry || {manual: true}));
+    r.round++;
+    Party.dropActs(s, "bunker", "v_"); r.vt = (r.vt || 1) + 1;
+    if(r.alive.length <= r.size){ r.stage = "done"; winners = r.alive.slice(); } else r.stage = "play";
+  });
+  if(winners){ const pts = Party.cfg().bunkerPts; winners.forEach(id => Scores.add(id, "bunker", pts)); Sound.chime(1); }
+}
+function bunkerResolve(){
+  const room = Party.room("bunker"), acts = Party.acts("bunker"), ids = Party.ids();
+  if(!room || room.stage !== "vote" || !ids.every(id => Party.tk(acts, "v_" + id, room.vt))) return;
+  const cands = room.cands || room.alive, tally = {}, votes = {};
+  cands.forEach(c => tally[c] = 0);
+  ids.forEach(id => { votes[id] = Party.tk(acts, "v_" + id, room.vt); if(votes[id] in tally) tally[votes[id]]++; });
+  const max = Math.max(...Object.values(tally)), top = cands.filter(c => tally[c] === max), entry = {votes, tally};
+  if(top.length === 1) return bunkerEliminate(top[0], entry);
+  if(!room.cands) Party.patch("bunker", (r, s) => { r.cands = top; r.log = (r.log || []).concat(Object.assign({round: r.round, tie: top}, entry)); Party.dropActs(s, "bunker", "v_"); r.vt = (r.vt || 1) + 1; });
+  else Party.patch("bunker", (r, s) => { r.stage = "tie"; r.log = (r.log || []).concat(Object.assign({round: r.round, tie: top}, entry)); });
+}
+function bunkerAuto(){   // телефон запустившего партию подводит итоги сам
+  const room = Party.room("bunker");
+  if(room && room.stage === "vote" && room.by === Me.id()) bunkerResolve();
+}
+Store.subscribe(bunkerAuto);
+
+function renderBunker(g){
+  const room = Party.room("bunker"), me = Me.id(), acts = Party.acts("bunker"), ids = Party.ids();
+  const intro = `<div class="card muted" style="font-size:.95rem">Наступил апокалипсис. В бункере место только для половины из вас. У каждого 4 тайные карты: профессия, здоровье, хобби, багаж.
+    Каждый раунд все открывают по одной карте и доказывают, что нужен именно он, потом голосуют против одного. Выбывший голосует дальше.</div>`;
+  if(!room) return void ($("game-body").innerHTML = ptTurn("начинаем") + intro + `<div class="center"><button class="btn big" data-pt="bk-start">🚪 Начать партию</button></div>`);
+  const stage = room.stage, alive = room.alive, opened = id => acts["o_" + id] || [];
+  const done = stage === "done";
+  // кто сейчас ходит
+  let turn;
+  if(stage === "play"){ const w = alive.filter(id => opened(id).length < room.round); turn = w.length ? Party.nm(w[0]) + " открывает карту" : "обсуждаем"; }
+  else if(stage === "vote") turn = "голосуют все";
+  else if(stage === "tie") turn = "решает ведущий";
+  else turn = "партия окончена";
+  let h = ptTurn(esc(turn)) + `<div class="card" style="margin-bottom:10px"><b>Сценарий:</b> ${esc(room.scenario)}<div class="muted" style="font-size:.9rem;margin-top:4px">
+    ${done ? "" : `Раунд ${room.round} · в бункере ${room.size} места, сейчас нас ${alive.length}`}</div></div>`;
+
+  // игроки и их карты
+  h += ids.map(pid => {
+    const hand = Party.hand("bunker", pid) || [], op = opened(pid), isAlive = alive.includes(pid), mine = pid === me;
+    const canOpen = mine && isAlive && stage === "play" && op.length < room.round;
+    const badge = done ? (isAlive ? "🏠 в бункере" : "❌ не попал(а)") : (isAlive ? "" : "❌ выбыл(а)");
+    return `<div class="card bk-pl ${isAlive ? "" : "out"} ${mine ? "me" : ""}">
+      <div class="bk-h"><b>${esc(Party.nm(pid))}</b>${mine ? " (ты)" : ""} <span class="muted">${badge}</span></div>
+      <div class="bk-cards">${hand.map((c, i) => {
+        const cat = BK_CATS.find(x => x[0] === c.c) || BK_CATS[0];
+        if(done || op.includes(i)) return `<div class="bk-c open"><small>${cat[2]} ${cat[1]}</small><b>${esc(c.t)}</b></div>`;
+        if(mine) return `<button class="bk-c mine" data-pt="bk-open" data-i="${i}" ${canOpen ? "" : "disabled"}><small>${cat[2]} ${cat[1]}</small><b>${esc(c.t)}</b><em>${canOpen ? "нажми — откроется всем" : "видишь только ты"}</em></button>`;
+        return `<div class="bk-c shut"><small>${cat[2]} ${cat[1]}</small><b>🂠</b></div>`;
+      }).join("")}</div></div>`;
+  }).join("");
+
+  // действия по этапам
+  if(stage === "play"){
+    const left = alive.filter(id => opened(id).length < room.round);
+    h += left.length ? `<div class="center muted">Ждём, пока откроют карту: ${esc(Party.names(left))}</div>`
+      : `<div class="center"><div class="muted" style="margin-bottom:8px">Все открыли карты. Обсудите вслух, кто нужнее в бункере.</div><button class="btn big" data-pt="bk-vote">🗳 Начать голосование</button></div>`;
+  } else if(stage === "vote"){
+    const cands = room.cands || alive, tv = id => Party.tk(acts, "v_" + id, room.vt), mineV = tv(me), voted = ids.filter(id => tv(id));
+    h += `<div class="card"><h2 style="margin-top:0">🗳 Против кого голосуем?</h2>
+      ${room.cands ? `<div class="muted">Ничья! Переголосование между: ${esc(Party.names(room.cands))}</div>` : ""}
+      ${!alive.includes(me) && me ? `<div class="muted">Ты выбыл(а), но голосуешь дальше.</div>` : ""}
+      ${me ? cands.filter(c => c !== me).map(c => `<button class="opt ${mineV === c ? "ok" : ""}" data-pt="bk-cast" data-id="${esc(c)}">${esc(Party.nm(c))}</button>`).join("") : ""}
+      <div class="muted center">Проголосовали: ${voted.length} из ${ids.length}${voted.length ? " — " + esc(Party.names(voted)) : ""}</div>
+      ${voted.length === ids.length ? `<div class="center"><button class="btn sm" data-pt="bk-resolve">Подвести итог</button></div>` : ""}</div>`;
+  } else if(stage === "tie"){
+    h += `<div class="card"><h2 style="margin-top:0">🤝 Снова ничья</h2><div class="muted">Решает ведущий (админ): кто выбывает?</div>
+      ${Admin.on() ? room.cands.map(c => `<button class="opt" data-pt="bk-out" data-id="${esc(c)}">${esc(Party.nm(c))}</button>`).join("") : `<div class="muted">Ждём решения ведущего.</div>`}
+      <button class="linkbtn" data-pt="bk-rand">нет ведущего? выбрать случайно</button></div>`;
+  } else {
+    h += `<div class="card center"><div style="font-size:1.3rem">🏠 В бункер попали:<br><b>${esc(Party.names(alive))}</b></div>
+      <div class="muted" style="margin-top:6px">+${Party.cfg().bunkerPts} к рейтингу каждому</div></div>
+      <div class="center"><button class="btn" data-pt="bk-start" data-again="1">🔁 Новая партия</button></div>`;
+  }
+  // что было в прошлых раундах
+  if(room.log && room.log.length) h += `<details class="peek" open><summary>Ход партии</summary><ul style="padding-left:1.2em">${room.log.map(l => l.tie
+    ? `<li>Раунд ${l.round}: ничья (${esc(Party.names(l.tie))})</li>`
+    : `<li>Раунд ${l.round}: выбыл(а) <b>${esc(Party.nm(l.out))}</b>${l.manual ? " (решение ведущего)" : ""}${l.votes ? `<small class="muted"> · голоса: ${ids.map(i => esc(Party.pl(i).name) + "→" + esc(Party.pl(l.votes[i] || "").name)).join(", ")}</small>` : ""}</li>`).join("")}</ul></details>`;
+  if(!done && stage !== "tie") h += `<div class="center"><button class="linkbtn" data-pt="bk-start" style="opacity:.5">начать партию заново</button></div>`;
+  $("game-body").innerHTML = h;
+}
+
+/* =====================================================================
+   ШПИОН (шаг 18)
+   ===================================================================== */
+function spyStart(){
+  const ids = Party.ids(), bank = Bank.items("spy").filter(l => l.text);
+  if(!bank.length) return toast("В админке нет локаций");
+  let free = bank.filter(l => !Bank.used("spy").includes(l.id));
+  if(!free.length){ Bank.resetUsed("spy"); free = bank; }
+  const loc = shuffle(free)[0], spy = shuffle(ids)[0], roles = shuffle(loc.roles && loc.roles.length ? loc.roles : ["Гость"]), hands = {};
+  let k = 0;
+  ids.forEach(id => { hands[id] = id === spy ? "SPY" : loc.text + "|" + roles[k++ % roles.length]; });
+  Bank.markUsed("spy", loc.id);
+  Party.begin("spy", {stage: "play", started: Date.now(), dur: Party.cfg().spyMin * 60, loc: loc.text, spy}, hands);
+  Store.update(s => { s.turns = s.turns || {}; s.turns.spy = shuffle(ids)[0]; });
+  PT.guess = null;
+}
+function spyFinish(kind, extra){
+  const room = Party.room("spy"); if(!room || room.stage !== "play") return;
+  const others = Party.ids().filter(id => id !== room.spy), pts = {};
+  if(kind === "caught") others.forEach(id => pts[id] = 1);
+  else if(kind === "guessbad") others.forEach(id => pts[id] = 2);
+  else pts[room.spy] = 2;     // wrong, timeout, guessok
+  Party.patch("spy", r => { r.stage = "done"; r.outcome = Object.assign({kind, pts}, extra || {}); });
+  Object.keys(pts).forEach(id => Scores.add(id, "spy", pts[id]));
+  Sound.chime(1);
+}
+function spyCheck(){   // обвинение: нужно большинство из остальных (при 4 игроках — 2 из 3)
+  const room = Party.room("spy"); if(!room || room.stage !== "play") return;
+  const acts = Party.acts("spy"), ids = Party.ids(), need = Math.floor((ids.length - 1) / 2) + 1;
+  for(const t of ids){
+    const n = ids.filter(id => id !== t && acts["a_" + id] === t).length;
+    if(n >= need) return spyFinish(t === room.spy ? "caught" : "wrong", {target: t});
+  }
+}
+Store.subscribe(() => { const r = Party.room("spy"); if(r && r.by === Me.id()) spyCheck(); });
+const spyLeft = room => Math.max(0, room.dur - Math.floor((Date.now() - room.started) / 1000));
+const fmtMin = s => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+setInterval(() => {
+  const room = Party.room("spy"), el = $("sp-time");
+  if(!room || room.stage !== "play") return;
+  const left = spyLeft(room);
+  if(el) el.textContent = left ? fmtMin(left) : "Время вышло!";
+  if(!left && room.by === Me.id()) spyFinish("timeout");
+}, 1000);
+
+function renderSpy(g){
+  const room = Party.room("spy"), me = Me.id(), ids = Party.ids(), acts = Party.acts("spy");
+  const intro = `<div class="card muted" style="font-size:.95rem">Все, кроме шпиона, знают место и свою роль. Шпион место не знает. Задавайте друг другу вопросы про место, не выдавая его вслух: шпион должен понять, где вы, а остальные — вычислить шпиона. Обвинение принимается, если с ним согласно большинство остальных.</div>`;
+  if(!room) return void ($("game-body").innerHTML = ptTurn("начинаем") + intro + `<div class="center"><button class="btn big" data-pt="sp-start">🕵️ Начать партию</button></div>`);
+  const cur = Turn.current("spy");
+  if(room.stage === "done"){
+    const o = room.outcome || {}, hands = (Store.get().hand || {}).spy || {};
+    const text = {
+      caught: `🎉 Шпиона вычислили! Это <b>${esc(Party.nm(room.spy))}</b>. +1 каждому, кроме шпиона.`,
+      wrong: `😈 Обвинили не того (${esc(Party.nm(o.target || ""))}). Шпион <b>${esc(Party.nm(room.spy))}</b> побеждает: +2.`,
+      timeout: `⏰ Время вышло, шпиона не вычислили. Шпион <b>${esc(Party.nm(room.spy))}</b> побеждает: +2.`,
+      guessok: `🕵️ Шпион <b>${esc(Party.nm(room.spy))}</b> угадал место (${esc(o.guess || "")}) и побеждает: +2.`,
+      guessbad: `🙌 Шпион <b>${esc(Party.nm(room.spy))}</b> ошибся с местом (назвал: ${esc(o.guess || "")}). +2 каждому, кроме шпиона.`
+    }[o.kind] || "Партия окончена.";
+    return void ($("game-body").innerHTML = ptTurn("партия окончена") + `<div class="card center" style="font-size:1.15rem">${text}<div style="margin-top:10px">Место: <b>${esc(room.loc)}</b></div></div>
+      <div class="card">${ids.map(id => { const v = String(hands[id] || ""); return `<div class="row"><span>${esc(Party.nm(id))}</span><span class="muted">${v === "SPY" ? "🕵️ шпион" : esc(v.split("|")[1] || "")}</span></div>`; }).join("")}</div>
+      <div class="center"><button class="btn" data-pt="sp-start">🔁 Новая партия</button></div>`);
+  }
+  const mineRaw = String(Party.hand("spy", me) || ""), isSpy = mineRaw === "SPY", [loc, role] = mineRaw.split("|");
+  const shown = PT.reveal.spy === room.step, left = spyLeft(room), need = Math.floor((ids.length - 1) / 2) + 1;
+  let h = ptTurn(esc(cur.avatar || "🙂") + " " + esc(cur.name) + " <button class=\"linkbtn\" data-pt=\"sp-pass\">передать ход</button>") +
+    `<div class="center"><div class="sp-timer" id="sp-time">${left ? fmtMin(left) : "Время вышло!"}</div></div>`;
+  h += ptCard("Моя карта", !me ? `<div class="muted">Выбери, кто ты (Настройки).</div>` : shown
+    ? (isSpy ? `<div class="sp-card spy">🕵️ Ты шпион!<small>Пойми, где вы. Или вычисли по вопросам.</small></div>` : `<div class="sp-card">📍 ${esc(loc)}<small>Твоя роль: <b>${esc(role)}</b></small></div>`) +
+      `<div class="center"><button class="btn ghost sm" data-pt="sp-hide">🙈 Спрятать</button></div>`
+    : `<div class="center"><button class="btn" data-pt="sp-show">👀 Показать мою карту</button><div class="muted" style="font-size:.85rem;margin-top:6px">Смотри так, чтобы никто не видел.</div></div>`);
+  h += ptCard("Кто шпион?", `<div class="muted" style="font-size:.9rem">Нужно ${need} голос(а) «за» (твой голос можно поменять).</div>` +
+    ids.filter(id => id !== me).map(id => {
+      const n = ids.filter(x => x !== id && acts["a_" + x] === id).length;
+      return `<button class="opt ${acts["a_" + me] === id ? "ok" : ""}" data-pt="sp-acc" data-id="${esc(id)}">Обвинить: ${esc(Party.nm(id))}<small style="float:right">${n ? "голосов: " + n : ""}</small></button>`;
+    }).join(""));
+  if(isSpy){
+    const locs = Bank.items("spy").map(l => l.text).filter(Boolean);
+    h += ptCard("Я знаю место!", `<div class="muted" style="font-size:.9rem">Назови место — угадаешь, победишь. Ошибёшься — победят остальные.</div>
+      <div class="sp-locs">${locs.map(l => `<button class="chip-b ${PT.guess === l ? "sel" : ""}" data-pt="sp-pick" data-l="${esc(l)}">${esc(l)}</button>`).join("")}</div>
+      ${PT.guess ? `<div class="center"><button class="btn" data-pt="sp-guess">Назвать: ${esc(PT.guess)}</button></div>` : ""}`);
+  }
+  if(!left) h += `<div class="center"><button class="btn" data-pt="sp-timeout">Подвести итог</button></div>`;
+  if(Admin.peek()) h += `<details class="peek"><summary>👑 Все места и роли (видно только админу)</summary><ol>${Bank.items("spy").map(l => `<li>${esc(l.text)} — ${esc((l.roles || []).join(", "))}</li>`).join("")}</ol></details>`;
+  h += `<div class="center"><button class="linkbtn" data-pt="sp-start" style="opacity:.5">начать партию заново</button></div>`;
+  $("game-body").innerHTML = h;
+}
+
+/* =====================================================================
+   ИМАДЖИНАРИУМ (шаг 19)
+   Картинки: cards/index.json = {"files":["001.jpg", …]}. Пока файлов нет — цветные карточки с эмодзи.
+   ===================================================================== */
+const PH_EMO = ["🌙","🦋","🏰","🎈","🚪","🌊","🕰️","🦉","🌋","🪁","🎭","🗝️","🌈","🐋","🍄","🪐","🎻","🕯️","🧭","🦊","🌵","⛵","🎠","🔮","🐘","🌻","🪞","🚂","🦢","🏔️","🎪","🐢","🌌","🧩","🪄","🦚","🍂","🎡","🐙","🌉","🪆","🔔","🦩","⛲","🎐","🐝","🌷","🛶"];
+const Deck = {
+  ids: Array.from({length: 48}, (_, i) => "p" + (i + 1)), real: false,
+  load(){
+    fetch("cards/index.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null).then(j => {
+      if(j && Array.isArray(j.files) && j.files.length >= 12){ Deck.ids = j.files; Deck.real = true; if($("view-game").classList.contains("active")) renderGame(G.gameId); }
+    }).catch(() => {});
+  }
+};
+Deck.load();
+function cardHTML(id){
+  if(String(id).includes(".")) return `<img class="im-card" src="cards/${esc(id)}" alt="" loading="lazy" draggable="false">`;
+  const n = (+String(id).slice(1) || 1) - 1, hue = (n * 47) % 360;
+  return `<div class="im-card ph" style="background:linear-gradient(150deg,hsl(${hue} 70% 46%),hsl(${(hue + 60) % 360} 65% 28%))"><span>${PH_EMO[n % PH_EMO.length]}</span></div>`;
+}
+const strHash = s => { let h = 0; for(let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; };
+
+function imagStart(){
+  const ids = Party.ids(), n = ids.length, hands = {}, base = Deck.ids.slice();
+  const need = n * 6 + n * n;
+  if(base.length < need){ toast("Картинок маловато (" + base.length + " из " + need + ") — добавлены цветные карточки"); for(let i = 1; base.length < need; i++) if(!base.includes("p" + i)) base.push("p" + i); }
+  const deck = shuffle(base);
+  ids.forEach((id, k) => hands[id] = deck.slice(k * 6, k * 6 + 6));
+  const order = shuffle(ids);
+  Party.begin("imag", {stage: "clue", round: 1, rounds: n, order, host: order[0], clue: "", deck: base, pile: deck.slice(n * 6), seed: Date.now().toString(36), tot: {}}, hands);
+  PT.sel = null;
+}
+function imagPlay(pid, card){ const r = Party.room("imag"); Party.act("imag", "p_" + pid, r.round + ":" + card); PT.sel = null; }
+function imagResolve(){
+  const room = Party.room("imag"), acts = Party.acts("imag");
+  if(!room || room.stage !== "pick") return;
+  const ids = room.order, host = room.host, others = ids.filter(x => x !== host);
+  const pc = id => Party.tk(acts, "p_" + id, room.round), vc = id => Party.tk(acts, "v_" + id, room.round);
+  if(!ids.every(pc) || !others.every(vc)) return;
+  const board = ids.map(id => ({owner: id, card: pc(id), voters: others.filter(v => vc(v) === pc(id))}));
+  const hostEntry = board.find(b => b.owner === host), k = hostEntry.voters.length, pts = {};
+  ids.forEach(id => pts[id] = 0);
+  if(k === 0 || k === others.length) others.forEach(o => pts[o] += 2);
+  else { pts[host] += 3; hostEntry.voters.forEach(v => pts[v] += 3); }
+  board.forEach(b => { if(b.owner !== host) pts[b.owner] += b.voters.length; });
+  Party.patch("imag", r => { r.stage = "result"; r.result = {board, pts}; r.tot = r.tot || {}; ids.forEach(id => r.tot[id] = (r.tot[id] || 0) + pts[id]); });
+  ids.forEach(id => { if(pts[id]) Scores.add(id, "imag", pts[id]); });
+  Sound.ding();
+}
+function imagNext(){
+  const room = Party.room("imag"); if(!room || room.stage !== "result") return;
+  Store.update(s => {
+    const r = s.rooms.imag, acts = s.acts.imag || {}, hands = s.hand.imag || {}, pcard = id => Party.tk(acts, "p_" + id, r.round);
+    if(r.round >= r.rounds){ r.stage = "done"; r.step++; return; }
+    const inHands = new Set(), played = new Set(r.order.map(pcard));
+    r.order.forEach(id => { hands[id] = (hands[id] || []).filter(c => c !== pcard(id)); hands[id].forEach(c => inHands.add(c)); });
+    let pile = (r.pile || []).slice();
+    if(pile.length < r.order.length){
+      pile = pile.concat(shuffle(r.deck.filter(c => !inHands.has(c) && !played.has(c) && !pile.includes(c))));
+      if(pile.length < r.order.length) pile = pile.concat(shuffle(r.deck.filter(c => !inHands.has(c) && !pile.includes(c))));
+    }
+    r.order.forEach(id => { if(pile.length) hands[id].push(pile.shift()); });
+    r.pile = pile; r.round++; r.host = r.order[(r.round - 1) % r.order.length]; r.stage = "clue"; r.clue = ""; delete r.result; r.step++;
+    s.hand.imag = hands; s.acts.imag = {_g: r.gen};
+  });
+  PT.sel = null;
+}
+function imagAuto(){ const r = Party.room("imag"); if(r && r.stage === "pick" && r.by === Me.id()) imagResolve(); }
+Store.subscribe(imagAuto);
+
+function renderImag(g){
+  const room = Party.room("imag"), me = Me.id(), acts = Party.acts("imag"), ids = Party.ids();
+  const intro = `<div class="card muted" style="font-size:.95rem">У каждого 6 карт. Ведущий загадывает ассоциацию к одной из своих карт. Остальные выкладывают подходящие карты. Все карты перемешиваются, и надо угадать карту ведущего. Ведущий меняется по кругу, всего ${ids.length} раунда.
+    ${Deck.real ? "" : "<br><b>Пока вместо картинок цветные карточки с эмодзи</b> — настоящие картинки появятся позже."}</div>`;
+  if(!room) return void ($("game-body").innerHTML = ptTurn("начинаем") + intro + `<div class="center"><button class="btn big" data-pt="im-start">🎴 Начать партию</button></div>`);
+  const host = room.host, myHand = (Party.hand("imag", me) || []), played = id => Party.tk(acts, "p_" + id, room.round), vcard = id => Party.tk(acts, "v_" + id, room.round), allPlayed = room.order.every(played);
+  let h = ptTurn(esc(Party.nm(host)) + " — ведущий") + `<div class="center muted" style="margin:-6px 0 10px">Раунд ${Math.min(room.round, room.rounds)} из ${room.rounds}</div>`;
+  if(room.stage !== "clue" && room.stage !== "done" && room.clue) h += `<div class="card center"><div class="muted" style="font-size:.85rem">Ассоциация ведущего</div><div style="font-size:1.5rem;font-weight:700">«${esc(room.clue)}»</div></div>`;
+  const grid = (cards, selId, attr, disabledId, cls = "") => `<div class="im-grid ${cls}">${cards.map(c => `<button class="im-btn ${selId === c ? "sel" : ""}" ${disabledId === c ? "disabled" : ""} data-pt="${attr}" data-id="${esc(c)}">${cardHTML(c)}</button>`).join("")}</div>`;
+  if(room.stage === "clue"){
+    if(me === host){
+      h += `<div class="card"><h2 style="margin-top:0">Твой ход</h2><div class="muted" style="font-size:.9rem">Выбери карту и придумай к ней ассоциацию (слово, фразу, звук…).</div>${grid(myHand, PT.sel, "im-sel")}
+        <label class="field"><span>Ассоциация</span><input class="input" id="im-clue" maxlength="80" placeholder="Например: «ожидание»"></label>
+        <div class="center"><button class="btn" data-pt="im-clue">Выложить карту и ассоциацию</button></div></div>`;
+    } else h += `<div class="card center">⏳ ${esc(Party.nm(host))} выбирает карту и придумывает ассоциацию…</div>` + (me ? `<h2>Твои карты</h2>` + grid(myHand, null, "im-none") : "");
+  } else if(room.stage === "pick"){
+    if(!allPlayed){
+      if(me && !played(me)) h += `<div class="card"><h2 style="margin-top:0">Выбери подходящую карту</h2>${grid(myHand, PT.sel, "im-sel")}
+        <div class="center"><button class="btn" data-pt="im-play" ${PT.sel ? "" : "disabled"}>Выложить карту</button></div></div>`;
+      else h += `<div class="card center">✅ Карта выложена. Ждём: ${esc(Party.names(room.order.filter(id => !played(id))))}</div>`;
+    } else {
+      const board = room.order.map(id => played(id)).sort((a, b) => strHash(room.seed + room.round + a) - strHash(room.seed + room.round + b));
+      const mine = played(me), others = room.order.filter(x => x !== host), voted = others.filter(vcard);
+      if(me && me !== host){
+        h += `<div class="card"><h2 style="margin-top:0">Какая карта у ведущего?</h2><div class="muted" style="font-size:.9rem">Свою карту выбрать нельзя.</div>${grid(board, PT.sel || vcard(me), "im-sel", mine, "b")}
+          <div class="center"><button class="btn" data-pt="im-vote" ${PT.sel && PT.sel !== mine ? "" : "disabled"}>${vcard(me) ? "Изменить голос" : "Голосовать"}</button></div></div>`;
+      } else h += `<div class="card"><h2 style="margin-top:0">Все карты на столе</h2>${grid(board, null, "im-none", null, "b")}<div class="muted center">Ты ведущий — ждёшь голосов.</div></div>`;
+      h += `<div class="muted center">Проголосовали: ${voted.length} из ${others.length}</div>` + (voted.length === others.length ? `<div class="center"><button class="btn sm" data-pt="im-resolve">Подвести итог</button></div>` : "");
+    }
+  } else if(room.stage === "result"){
+    const res = room.result, hostCard = (res.board.find(b => b.owner === host) || {}).card;
+    h += `<div class="card"><h2 style="margin-top:0">Итоги раунда</h2><div class="im-grid b">${res.board.map(b => `<div class="im-res ${b.owner === host ? "host" : ""}">${cardHTML(b.card)}
+      <div class="im-own">${b.owner === host ? "⭐ ведущий · " : ""}${esc(Party.nm(b.owner))}</div>
+      <div class="muted" style="font-size:.8rem">${b.voters.length ? "угадали: " + esc(b.voters.map(v => Party.pl(v).name).join(", ")) : "голосов нет"}</div></div>`).join("")}</div>
+      <div style="margin-top:10px">${room.order.map(id => `<div class="row"><span>${esc(Party.nm(id))}</span><b style="color:var(--accent)">+${res.pts[id] || 0}</b></div>`).join("")}</div></div>
+      <div class="center"><button class="btn big" data-pt="im-next">${room.round >= room.rounds ? "🏁 Закончить партию" : "Дальше →"}</button></div>`;
+  } else {
+    const top = ids.slice().sort((a, b) => ((room.tot || {})[b] || 0) - ((room.tot || {})[a] || 0));
+    h += `<div class="card"><h2 style="margin-top:0">🏁 Партия окончена</h2>${top.map((id, i) => `<div class="row"><span>${["🥇","🥈","🥉"][i] || (i + 1) + "."} ${esc(Party.nm(id))}</span><b style="color:var(--accent)">${(room.tot || {})[id] || 0}</b></div>`).join("")}
+      <div class="muted" style="font-size:.85rem;margin-top:6px">Очки уже добавлены в общий рейтинг.</div></div>
+      <div class="center"><button class="btn" data-pt="im-start">🔁 Новая партия</button></div>`;
+  }
+  if(room.stage !== "done") h += `<div class="center"><button class="linkbtn" data-pt="im-start" style="opacity:.5">начать партию заново</button></div>`;
+  $("game-body").innerHTML = h;
+}
+
+/* ---------- кнопки новых игр ---------- */
+$("game-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-pt]"); if(!b) return;
+  const a = b.dataset.pt, me = Me.id(), id = b.dataset.id;
+  if(a === "im-none") return;
+  const again = (fn) => {   // перезапуск идущей партии — с подтверждением
+    const g = a.slice(0, 2) === "bk" ? "bunker" : a.slice(0, 2) === "sp" ? "spy" : "imag", r = Party.room(g);
+    if(r && r.stage !== "done" && b.dataset.again !== "1") return twoStep(b, "начать заново", fn);
+    fn();
+  };
+  if(a === "bk-start") return again(bunkerStart);
+  if(a === "sp-start") return again(spyStart);
+  if(a === "im-start") return again(imagStart);
+  if(ptNeedMe()) return;
+  // Бункер
+  if(a === "bk-open"){ const op = Party.acts("bunker")["o_" + me] || [], i = +b.dataset.i; if(!op.includes(i)) Party.act("bunker", "o_" + me, op.concat(i)); Sound.flip(); }
+  else if(a === "bk-vote") Party.patch("bunker", r => { if(r.stage === "play") r.stage = "vote"; });
+  else if(a === "bk-cast"){ const r = Party.room("bunker"); if(r && r.stage === "vote"){ Party.act("bunker", "v_" + me, r.vt + ":" + id); bunkerResolve(); } }
+  else if(a === "bk-resolve") bunkerResolve();
+  else if(a === "bk-out") { if(Admin.on()) bunkerEliminate(id); }
+  else if(a === "bk-rand"){ const r = Party.room("bunker"); if(r && r.cands) bunkerEliminate(shuffle(r.cands)[0]); }
+  // Шпион
+  else if(a === "sp-show"){ PT.reveal.spy = Party.room("spy").step; renderGame("spy"); }
+  else if(a === "sp-hide"){ PT.reveal.spy = null; renderGame("spy"); }
+  else if(a === "sp-pass") Turn.next("spy");
+  else if(a === "sp-acc"){ const cur = Party.acts("spy")["a_" + me]; Party.act("spy", "a_" + me, cur === id ? null : id); spyCheck(); }
+  else if(a === "sp-pick"){ PT.guess = b.dataset.l; renderGame("spy"); }
+  else if(a === "sp-guess"){ const r = Party.room("spy"); if(r && PT.guess){ const g = PT.guess; PT.guess = null; spyFinish(g === r.loc ? "guessok" : "guessbad", {guess: g}); } }
+  else if(a === "sp-timeout"){ const r = Party.room("spy"); if(r && spyLeft(r) === 0) spyFinish("timeout"); }
+  // Имаджинариум
+  else if(a === "im-sel"){ PT.sel = id; renderGame("imag"); }
+  else if(a === "im-clue"){
+    const clue = ($("im-clue") || {}).value ? $("im-clue").value.trim() : "", r = Party.room("imag");
+    if(!PT.sel || !(Party.hand("imag", me) || []).includes(PT.sel)) return toast("Выбери карту");
+    if(!clue) return toast("Впиши ассоциацию");
+    if(r && r.stage === "clue" && r.host === me){ Party.act("imag", "p_" + me, r.round + ":" + PT.sel); Party.patch("imag", x => { x.stage = "pick"; x.clue = clue; }); PT.sel = null; }
+  }
+  else if(a === "im-play"){ const r = Party.room("imag"); if(r && r.stage === "pick" && PT.sel && (Party.hand("imag", me) || []).includes(PT.sel)) imagPlay(me, PT.sel); }
+  else if(a === "im-vote"){ const r = Party.room("imag"); if(PT.sel && r && r.stage === "pick"){ Party.act("imag", "v_" + me, r.round + ":" + PT.sel); PT.sel = null; imagResolve(); } }
+  else if(a === "im-resolve") imagResolve();
+  else if(a === "im-next") imagNext();
+});
+
+/* =====================================================================
    АДМИНКА (шаг 11): баллы, задания всех игр, команды, PIN. Расписание правится на вкладке «Расписание».
    ===================================================================== */
 const A = { game: "crocodile" };
-const TIMED = ["crocodile","associations","chimes"];
+const TIMED = ["crocodile","chimes"];
 
 function renderAdmin(){
   if(!Admin.on()) return;
@@ -1518,13 +1983,20 @@ function renderAdmin(){
 
     <h2>Задания игр</h2>
     <div class="card">
-      <label class="field"><span>Игра</span><select class="input" id="ad-game">${GAMES.map(x => `<option value="${x.id}" ${x.id === A.game ? "selected" : ""}>${x.icon} ${esc(x.name)}</option>`).join("")}</select></label>
+      <label class="field"><span>Игра</span><select class="input" id="ad-game">${GAMES.filter(x => x.kind !== "imag").map(x => `<option value="${x.id}" ${x.id === A.game ? "selected" : ""}>${x.icon} ${esc(x.name)}</option>`).join("")}</select></label>
       <div class="muted" style="font-size:.9rem">Заданий: ${bank.length}, использовано: ${used.filter(u => bank.some(b => b.id === u)).length}${edited ? " · список изменён" : " · стартовый список"}</div>
-      <ol style="padding-left:1.3em">${bank.map(i => `<li style="margin:6px 0">${esc(i.text)}${i.answer && typeof i.answer === "string" ? `<small class="muted"> → ${esc(i.answer)}</small>` : ""}
+      <ol style="padding-left:1.3em">${bank.map(i => `<li style="margin:6px 0">${i.cat ? `<small class="muted">[${esc(BK_NAMES[i.cat] || i.cat)}] </small>` : ""}${esc(i.text)}${Array.isArray(i.roles) ? `<small class="muted"> — роли: ${esc(i.roles.join(", "))}</small>` : ""}${i.answer && typeof i.answer === "string" ? `<small class="muted"> → ${esc(i.answer)}</small>` : ""}
         <button class="linkbtn" data-ad-edit="${esc(i.id)}">изменить</button><button class="linkbtn" data-ad-del="${esc(i.id)}">удалить</button></li>`).join("")}</ol>
       <div class="btns"><button class="btn sm" data-ad="add">＋ Добавить</button>
         <button class="btn ghost sm" data-ad="unuse">Сбросить «выпавшие»</button>
         ${edited ? `<button class="btn ghost sm" data-ad="seed">Вернуть стартовые</button>` : ""}</div>
+    </div>
+
+    <h2>Новые игры</h2>
+    <div class="card">
+      <label class="field"><span>Бункер: баллы каждому, кто попал в бункер</span><input class="input" id="ad-bkpts" type="number" min="0" max="20" value="${Party.cfg().bunkerPts}"></label>
+      <label class="field"><span>Шпион: минут на раунд</span><input class="input" id="ad-spymin" type="number" min="1" max="60" value="${Party.cfg().spyMin}"></label>
+      <div class="muted" style="font-size:.85rem">Имаджинариум: картинки лежат в папке cards/ репозитория. Для Бункера нужно хотя бы по ${Object.keys(st.players).length} карт в каждой категории (иначе будут повторы).</div>
     </div>
 
     <h2>Команды</h2>
@@ -1551,13 +2023,15 @@ function itemEditor(id){
   const gid = A.game, cur = id ? Bank.items(gid).find(i => i.id === id) : null, kind = gameById(gid).kind;
   const v = k => cur && cur[k] !== undefined ? cur[k] : "";
   const labels = gid === "flip" ? ["Перевёрнутая фраза","Настоящий смысл"] : ["Загадка","Ответ"];
-  let fields = `<label class="field"><span>${kind === "quiz" ? "Вопрос" : (gid === "flip" || kind === "riddles") ? labels[0] : kind === "truefalse" ? "Факт" : "Текст"}</span>
+  let fields = `<label class="field"><span>${kind === "quiz" ? "Вопрос" : (gid === "flip" || kind === "riddles") ? labels[0] : kind === "truefalse" ? "Факт" : kind === "spy" ? "Место" : "Текст"}</span>
     <input class="input" id="it-text" maxlength="200" value="${esc(v("text"))}"></label>`;
   if(gid === "flip" || kind === "riddles") fields += `<label class="field"><span>${labels[1]}</span><input class="input" id="it-answer" maxlength="200" value="${esc(v("answer"))}"></label>`;
   if(kind === "quiz") fields += [0,1,2,3].map(i => `<label class="field"><span>Вариант ${i+1}</span><input class="input" id="it-o${i}" maxlength="80" value="${esc(cur ? cur.options[i] : "")}"></label>`).join("") +
     `<label class="field"><span>Какой вариант верный</span><select class="input" id="it-correct">${[0,1,2,3].map(i => `<option value="${i}" ${cur && cur.correct === i ? "selected" : ""}>${i+1}</option>`).join("")}</select></label>`;
   if(kind === "truefalse") fields += `<label class="field"><span>Это</span><select class="input" id="it-tf"><option value="1" ${!cur || cur.answer ? "selected" : ""}>Правда</option><option value="0" ${cur && !cur.answer ? "selected" : ""}>Вымысел</option></select></label>
     <label class="field"><span>Пояснение</span><input class="input" id="it-explain" maxlength="200" value="${esc(v("explain"))}"></label>`;
+  if(kind === "bunker") fields += `<label class="field"><span>Категория</span><select class="input" id="it-cat">${Object.keys(BK_NAMES).map(c => `<option value="${c}" ${(cur ? cur.cat : "prof") === c ? "selected" : ""}>${BK_NAMES[c]}</option>`).join("")}</select></label>`;
+  if(kind === "spy") fields += `<label class="field"><span>Роли в этом месте (через запятую, лучше 7 и больше)</span><input class="input" id="it-roles" maxlength="300" value="${esc(cur && cur.roles ? cur.roles.join(", ") : "")}"></label>`;
   if(TIMED.includes(gid)) fields += `<label class="field"><span>Таймер, секунд (0 — без таймера)</span><input class="input" id="it-sec" type="number" min="0" max="600" value="${esc(v("sec") || 0)}"></label>`;
   const m = document.createElement("div"); m.className = "modal";
   m.innerHTML = `<div class="box" style="max-height:90vh;overflow:auto"><h2>${cur ? "Изменить" : "Новое задание"}</h2>${fields}
@@ -1576,6 +2050,8 @@ function itemEditor(id){
       data.correct = +val("it-correct").value;
     }
     if(kind === "truefalse"){ data.answer = val("it-tf").value === "1"; data.explain = val("it-explain").value.trim(); }
+    if(val("it-cat")) data.cat = val("it-cat").value;
+    if(val("it-roles")){ data.roles = val("it-roles").value.split(",").map(x => x.trim()).filter(Boolean); if(data.roles.length < 2){ val("it-err").textContent = "Нужно хотя бы 2 роли"; return; } }
     if(val("it-sec")){ const n = +val("it-sec").value; if(n > 0) data.sec = n; }
     Store.update(s => {
       if(!Array.isArray(s.content[gid])) s.content[gid] = JSON.parse(JSON.stringify(Bank.items(gid)));
@@ -1614,6 +2090,10 @@ $("admin-body").addEventListener("click", e => {
 });
 $("admin-body").addEventListener("change", e => {
   if(e.target.id === "ad-game"){ A.game = e.target.value; renderAdmin(); }
+  else if(e.target.id === "ad-bkpts" || e.target.id === "ad-spymin"){
+    const v = Math.max(e.target.id === "ad-spymin" ? 1 : 0, Math.min(60, Math.round(+e.target.value) || 0));
+    Store.update(s => { s.meta.party = Object.assign({}, s.meta.party || {}, e.target.id === "ad-bkpts" ? {bunkerPts: v} : {spyMin: v}); });
+  }
   else if(e.target.dataset.teamName !== undefined){ const v = e.target.value.trim(); if(v) Store.update(s => { s.meta.teams[+e.target.dataset.teamName].name = v; }); }
   else if(e.target.dataset.teamIcon !== undefined){ const v = e.target.value.trim(); if(v) Store.update(s => { s.meta.teams[+e.target.dataset.teamIcon].icon = v; }); }
 });
@@ -1629,7 +2109,7 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
    иначе всё остаётся на этом телефоне (localStorage), как раньше.
    ===================================================================== */
 (function initSync(){
-  const COLS = ["players","scores","schedule","chimes","content","used","table"];
+  const COLS = ["players","scores","schedule","chimes","content","used","table","rooms","hand","acts"];
   const el = $("sync-status");
   const setStatus = (k, msg) => { Sync.status = k; if(el) el.textContent = msg; };
   const clone = o => JSON.parse(JSON.stringify(o));
@@ -1644,13 +2124,14 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
     Object.keys(st.content || {}).forEach(g => { if(Array.isArray(st.content[g])) f["content/" + g] = {items: st.content[g]}; });
     Object.keys(st.used || {}).forEach(g => f["used/" + g] = {ids: st.used[g]});
     Object.keys(st.table || {}).forEach(g => f["table/" + g] = st.table[g]);
+    ["rooms","hand","acts"].forEach(c => Object.keys(st[c] || {}).forEach(g => f[c + "/" + g] = st[c][g]));
     return f;
   };
   const unflatten = docs => {
     const m = docs["meta/main"];
     if(!m || !m.seeded) return null;
     const meta = clone(m); delete meta.seeded;
-    const st = {version: 1, meta, players: {}, scores: {}, schedule: [], chimes: [], content: {}, used: {}, table: {}, turns: (docs["turns/main"] || {}).map || {}};
+    const st = {version: 1, meta, players: {}, scores: {}, schedule: [], chimes: [], content: {}, used: {}, table: {}, rooms: {}, hand: {}, acts: {}, turns: (docs["turns/main"] || {}).map || {}};
     Object.keys(docs).forEach(p => {
       const [col, id] = p.split("/"), d = clone(docs[p]);
       if(col === "players") st.players[id] = d;
@@ -1660,6 +2141,7 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
       else if(col === "content") st.content[id] = d.items || [];
       else if(col === "used") st.used[id] = d.ids || [];
       else if(col === "table") st.table[id] = d;
+      else if(col === "rooms" || col === "hand" || col === "acts") st[col][id] = d;
     });
     if(!Object.keys(st.players).length) st.players = defaultState().players;   // документы игроков ещё в пути
     st.schedule.sort((a, b) => a.time.localeCompare(b.time));
@@ -1713,6 +2195,12 @@ $("set-admin").addEventListener("click", e => { if(e.target.closest("#btn-open-a
         if(!a.every(x => b.includes(x))) return null;
         const add = b.filter(x => !a.includes(x));
         return add.length ? {ids: fv.arrayUnion(...add)} : null;
+      }
+      if(p.startsWith("hand/") || p.startsWith("acts/")){   // у каждого игрока свой ключ: пишем только изменившиеся, удаляем пропавшие
+        const pv = prev || {}, d = {};
+        for(const k of Object.keys(now)) if(JSON.stringify(now[k]) !== JSON.stringify(pv[k])) d[k] = now[k];
+        for(const k of Object.keys(pv)) if(!(k in now)) d[k] = fv.delete();
+        return Object.keys(d).length ? d : null;
       }
       if(p === "turns/main"){
         const pm = (prev && prev.map) || {}, nm = now.map || {}, d = {};
