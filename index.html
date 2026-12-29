@@ -94,6 +94,17 @@ nav button.active{color:var(--accent);font-weight:700}
 .game{font:inherit;color:var(--text);text-align:center;cursor:pointer;min-height:96px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 6px}
 .game:active{transform:scale(.97)}
+.btn.danger{background:#7a1f2b;color:#fff}
+.game{position:relative;overflow:hidden}
+.game.locked .gi,.game.locked .gn{filter:grayscale(.7) brightness(.7)}
+.game .chains{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.7))}
+.game .lk{transform-box:fill-box;transform-origin:center;opacity:0;animation:lkdrop .45s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes lkdrop{0%{opacity:0;transform:translateY(-14px) scale(2.2)}60%{opacity:1}100%{opacity:1;transform:none}}
+.game .padlock{position:absolute;left:50%;top:50%;font-size:1.9rem;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));animation:padl .5s 1.1s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes padl{0%{opacity:0;transform:translate(-50%,-250%) scale(1.8)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.game.shake{animation:shk .4s}
+@keyframes shk{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@media(prefers-reduced-motion:reduce){.game .lk,.game .padlock{animation-duration:.01s;animation-delay:0s}}
 .game .gi{font-size:2.2rem;line-height:1}
 .game .gn{font-weight:700;font-size:1rem}
 /* окно выбора игрока */
@@ -231,6 +242,7 @@ details.peek li.used{opacity:.45;text-decoration:line-through}
     <h2>Мои баллы</h2>
     <div class="card" id="home-profile"></div>
     <h2>Игры</h2>
+    <div id="home-lock" hidden></div>
     <div class="games" id="home-games"></div>
   </section>
 
@@ -407,6 +419,7 @@ function showTab(name){
 function showGame(id){
   const g = gameById(id);
   if(!g) return showTab("home");
+  if(Locks.blocked()){ showTab("home"); return toast("🔒 Игры пока закрыты — скоро откроем!"); }
   $("game-title").textContent = g.icon + " " + g.name;
   setView("game");
   renderGame(id);
@@ -478,14 +491,46 @@ function renderHome(){
     $("home-profile").innerHTML = `<button class="btn" id="pick-me">Выбрать, кто ты</button>`;
     $("pick-me").onclick = askWhoAmI;
   }
-  $("home-games").innerHTML = GAMES.map(g =>
-    `<button class="card game" data-game="${g.id}"><span class="gi">${g.icon}</span><span class="gn">${esc(g.name)}</span></button>`).join("");
+  const locked = Locks.on();
+  const html = GAMES.map(g =>
+    `<button class="card game ${locked ? "locked" : ""}" data-game="${g.id}"><span class="gi">${g.icon}</span><span class="gn">${esc(g.name)}</span>${locked ? Locks.chains() : ""}</button>`).join("");
+  if(html !== Locks.lastHtml){ $("home-games").innerHTML = html; Locks.lastHtml = html; }
+  const lk = $("home-lock");
+  lk.hidden = !Admin.on();
+  if(Admin.on()) lk.innerHTML = `<button class="btn ${locked ? "" : "danger"}" data-lock="1" style="width:100%;margin-bottom:10px">${locked ? "🔓 Открыть доступ к играм" : "🔒 Запретить доступ к играм"}</button>` +
+    (locked ? `<div class="muted" style="font-size:.85rem;margin:-4px 0 10px;text-align:center">Игры закрыты для всех, кроме админа.</div>` : "");
   tickTimer();
 }
+/* Замок на играх: meta.locked (общий для всех телефонов). Админ заходит в игры и при закрытом доступе. */
+const Locks = {
+  lastHtml: "",
+  on: () => !!Store.get().meta.locked,
+  blocked: () => Locks.on() && !Admin.on(),
+  chains(){   // две золотые цепи крест-накрест и замок; звенья «падают» по очереди
+    const N = 9, mk = (x1, y1, x2, y2, d0) => {
+      const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+      return Array.from({length: N}, (_, i) => {
+        const t = (i + .5) / N, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, w = i % 2 ? 4.2 : 9, h = i % 2 ? 1.6 : 4.4;
+        return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})"><g class="lk" style="animation-delay:${(d0 + i * .07).toFixed(2)}s">
+          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="#5c3b00" stroke-width="2.4"/>
+          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="#f7c948" stroke-width="1.5"/></g></g>`;
+      }).join("");
+    };
+    return `<svg class="chains" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">${mk(2, 3, 98, 57, 0)}${mk(98, 3, 2, 57, .3)}</svg><span class="padlock">🔒</span>`;
+  }
+};
 $("home-games").addEventListener("click", e => {
   const b = e.target.closest("[data-game]");
-  if(b) location.hash = "game/" + b.dataset.game;
+  if(!b) return;
+  if(Locks.blocked()){ b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); return toast("🔒 Игры пока закрыты — скоро откроем!"); }
+  location.hash = "game/" + b.dataset.game;
 });
+$("home-lock").addEventListener("click", e => {
+  if(!e.target.closest("[data-lock]") || !Admin.on()) return;
+  Store.update(st => { st.meta.locked = !st.meta.locked; });
+  toast(Store.get().meta.locked ? "🔒 Доступ к играм закрыт" : "🔓 Доступ к играм открыт");
+});
+Store.subscribe(() => { if(Locks.blocked() && $("view-game").classList.contains("active")){ showTab("home"); toast("🔒 Игры закрыты"); } });
 
 /* Шаг 20: «Тост-конструктор» и «Ассоциации» убраны, их баллы и данные сбрасываются (решение Мэри 2026-12-29). */
 function purgeOldGames(){
