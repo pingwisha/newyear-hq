@@ -206,6 +206,7 @@ details.peek li.used{opacity:.45;text-decoration:line-through}
 .im-btn.sel{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}.im-btn[disabled]{opacity:.4;cursor:default}
 .im-card{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:9px}
 .im-card.ph{display:grid;place-items:center;font-size:2.4rem}
+.im-backs{display:flex;justify-content:center;gap:8px;margin-top:10px}.im-backs img{width:56px;aspect-ratio:2/3;object-fit:cover;border-radius:7px}.im-backs img.dim{opacity:.3}
 .im-res{text-align:center}.im-res.host .im-card{box-shadow:0 0 0 3px var(--accent)}.im-own{font-size:.8rem;font-weight:700;margin-top:4px}
 .im-grid.b{grid-template-columns:repeat(2,1fr)}
 @media(min-width:560px){.im-grid{grid-template-columns:repeat(4,1fr)}}
@@ -1803,14 +1804,15 @@ function renderSpy(g){
 
 /* =====================================================================
    ИМАДЖИНАРИУМ (шаг 19)
-   Картинки: cards/index.json = {"files":["001.jpg", …]}. Пока файлов нет — цветные карточки с эмодзи.
+   Картинки: cards/index.json = ["001.jpg", …] (или {"files":[…]}); cards/back.jpg — рубашка. Пока файлов нет — цветные карточки с эмодзи.
    ===================================================================== */
 const PH_EMO = ["🌙","🦋","🏰","🎈","🚪","🌊","🕰️","🦉","🌋","🪁","🎭","🗝️","🌈","🐋","🍄","🪐","🎻","🕯️","🧭","🦊","🌵","⛵","🎠","🔮","🐘","🌻","🪞","🚂","🦢","🏔️","🎪","🐢","🌌","🧩","🪄","🦚","🍂","🎡","🐙","🌉","🪆","🔔","🦩","⛲","🎐","🐝","🌷","🛶"];
 const Deck = {
   ids: Array.from({length: 48}, (_, i) => "p" + (i + 1)), real: false,
   load(){
     fetch("cards/index.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : null).then(j => {
-      if(j && Array.isArray(j.files) && j.files.length >= 12){ Deck.ids = j.files; Deck.real = true; if($("view-game").classList.contains("active")) renderGame(G.gameId); }
+      const files = Array.isArray(j) ? j : (j && j.files);
+      if(Array.isArray(files) && files.length >= 12){ Deck.ids = files.filter(f => f !== "back.jpg"); Deck.real = true; if($("view-game").classList.contains("active")) renderGame(G.gameId); }
     }).catch(() => {});
   }
 };
@@ -1889,7 +1891,8 @@ function renderImag(g){
     if(!allPlayed){
       if(me && !played(me)) h += `<div class="card"><h2 style="margin-top:0">Выбери подходящую карту</h2>${grid(myHand, PT.sel, "im-sel")}
         <div class="center"><button class="btn" data-pt="im-play" ${PT.sel ? "" : "disabled"}>Выложить карту</button></div></div>`;
-      else h += `<div class="card center">✅ Карта выложена. Ждём: ${esc(Party.names(room.order.filter(id => !played(id))))}</div>`;
+      else h += `<div class="card center">✅ Карта выложена. Ждём: ${esc(Party.names(room.order.filter(id => !played(id))))}
+        ${Deck.real ? `<div class="im-backs">${room.order.map(id => `<img src="cards/back.jpg" alt="" class="${played(id) ? "" : "dim"}" draggable="false">`).join("")}</div>` : ""}</div>`;
     } else {
       const board = room.order.map(id => played(id)).sort((a, b) => strHash(room.seed + room.round + a) - strHash(room.seed + room.round + b));
       const mine = played(me), others = room.order.filter(x => x !== host), voted = others.filter(vcard);
