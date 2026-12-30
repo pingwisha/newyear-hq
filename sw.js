@@ -1,5 +1,5 @@
 // Офлайн-кэш «Новогоднего штаба»: сначала сеть (чтобы приходили обновления), если сети нет — кэш.
-const CACHE = "nyhq-v7";
+const CACHE = "nyhq-v8";
 const SHELL = ["./", "index.html", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
@@ -15,7 +15,8 @@ self.addEventListener("fetch", e => {
     e.respondWith(caches.open(CACHE).then(c => c.match(req).then(r => r || fetch(req).then(res => { c.put(req, res.clone()); return res; }))));
     return;
   }
-  if(url.origin !== location.origin) return;   // база Firebase идёт напрямую
+  if(url.origin !== location.origin) return;
+  if(url.pathname.includes("/music/") && !url.pathname.endsWith(".json")) return;   // музыка (Range-запросы) идёт напрямую   // база Firebase идёт напрямую
   e.respondWith(
     fetch(req).then(res => { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); return res; })
       .catch(() => caches.match(req).then(r => r || caches.match("index.html")))

@@ -38,11 +38,34 @@ body{
   background:linear-gradient(160deg,var(--bg-1),var(--bg-2)) fixed;
   overscroll-behavior-y:contain;
 }
-#app{position:fixed;top:0;bottom:0;left:0;right:0;width:100%;max-width:900px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+#app{position:fixed;top:0;bottom:0;left:0;right:0;width:100%;max-width:900px;margin:0 auto;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:30px 16px calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
 .view{display:none;animation:fade .25s ease}
 .view.active{display:block}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-h1{font-size:1.5rem;margin:.2em 0 .6em;color:var(--accent)}
+h1{font-size:1.5rem;margin:.2em 0 .6em;color:var(--accent);background:linear-gradient(100deg,#ffdf8a,#f5c451 35%,#ff9aa8 55%,#f5c451 75%,#ffdf8a);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;animation:shim 6s linear infinite}
+:root[data-ny="snow"] h1{background-image:linear-gradient(100deg,#b8860b,#d4a017 40%,#c2364a 60%,#b8860b);background-clip:text;-webkit-background-clip:text}
+@keyframes shim{to{background-position:-220% 0}}
+h1{-webkit-text-fill-color:transparent}
+#view-home h2::before{content:"✦ ";color:var(--gold);text-shadow:0 0 8px rgba(245,196,81,.7)}
+#view-home h2:nth-of-type(even)::before{content:"❄ ";color:#9fd4ff;text-shadow:0 0 8px rgba(120,190,255,.7)}
+.countdown{position:relative;overflow:hidden;border-color:rgba(224,54,76,.55)}
+.countdown::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:repeating-linear-gradient(135deg,#d7263d 0 10px,#fff 10px 20px)}
+.countdown .cd-grid b{text-shadow:0 0 14px rgba(245,196,81,.55)}
+/* гирлянда */
+#garland{position:fixed;top:0;left:0;right:0;height:30px;z-index:30;pointer-events:none;display:flex;justify-content:space-around;align-items:flex-start;overflow:hidden}
+#garland::before{content:"";position:absolute;left:-2%;right:-2%;top:-14px;height:28px;border-bottom:2px solid #1d3a22;border-radius:50%}
+.bulb{position:relative;width:9px;height:14px;margin-top:9px;border-radius:50% 50% 55% 55%;background:var(--c);box-shadow:0 0 9px 2px var(--c);animation:blink 2.4s ease-in-out infinite}
+.bulb::before{content:"";position:absolute;left:1.5px;top:-4px;width:6px;height:5px;background:#2b2b2b;border-radius:2px 2px 0 0}
+.bulb:nth-child(odd){margin-top:15px}
+.bulb:nth-child(4n+1){--c:#ff3b53}.bulb:nth-child(4n+2){--c:#ffd54a;animation-delay:.6s}.bulb:nth-child(4n+3){--c:#3ddc84;animation-delay:1.2s}.bulb:nth-child(4n){--c:#4aa8ff;animation-delay:1.8s}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+/* музыка */
+.music{position:fixed;right:12px;bottom:calc(var(--nav-h) + 12px + env(safe-area-inset-bottom));z-index:40;display:flex;gap:8px;align-items:center}
+.music[hidden]{display:none}
+.music button{width:46px;height:46px;border-radius:50%;border:1px solid var(--card-b);background:var(--nav);color:var(--text);font-size:1.3rem;cursor:pointer;display:grid;place-items:center;backdrop-filter:blur(8px)}
+.music .mn{width:36px;height:36px;font-size:1rem}
+.music-btn.on{box-shadow:0 0 0 0 rgba(245,196,81,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px rgba(245,196,81,0)}100%{box-shadow:0 0 0 0 rgba(245,196,81,0)}}
 h2{font-size:1.2rem;margin:1.2em 0 .5em}
 .card{background:var(--card);border:1px solid var(--card-b);border-radius:var(--radius);padding:16px;backdrop-filter:blur(6px)}
 .muted{color:var(--muted)}
@@ -94,17 +117,24 @@ nav button.active{color:var(--accent);font-weight:700}
 .game{font:inherit;color:var(--text);text-align:center;cursor:pointer;min-height:96px;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px 6px}
 .game:active{transform:scale(.97)}
+.game{--t:245,196,81;border-color:rgba(var(--t),.55);background-image:linear-gradient(160deg,rgba(var(--t),.28),rgba(var(--t),.04) 65%)}
+.game:nth-child(4n+1){--t:224,54,76}.game:nth-child(4n+2){--t:46,170,100}.game:nth-child(4n+3){--t:245,196,81}.game:nth-child(4n){--t:70,140,235}
+.game .gi{filter:drop-shadow(0 2px 4px rgba(var(--t),.55))}
+.game:not(.locked)::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:repeating-linear-gradient(135deg,rgba(var(--t),.95) 0 8px,rgba(255,255,255,.85) 8px 16px);opacity:.85}
 .btn.danger{background:#7a1f2b;color:#fff}
 .game{position:relative;overflow:hidden}
 .game.locked .gi,.game.locked .gn{filter:grayscale(.7) brightness(.7)}
-.game .chains{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.7))}
-.game .lk{transform-box:fill-box;transform-origin:center;opacity:0;animation:lkdrop .45s cubic-bezier(.3,1.6,.5,1) forwards}
-@keyframes lkdrop{0%{opacity:0;transform:translateY(-14px) scale(2.2)}60%{opacity:1}100%{opacity:1;transform:none}}
-.game .padlock{position:absolute;left:50%;top:50%;font-size:1.9rem;transform:translate(-50%,-50%);opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.8));animation:padl .5s 1.1s cubic-bezier(.3,1.6,.5,1) forwards}
-@keyframes padl{0%{opacity:0;transform:translate(-50%,-250%) scale(1.8)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+.game .chains{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 2px 2px rgba(0,0,0,.65))}
+.game .lk{transform-box:fill-box;transform-origin:center;opacity:0;animation:lkdrop .5s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes lkdrop{0%{opacity:0;transform:translateY(-22px) scale(2.4) rotate(30deg)}60%{opacity:1}100%{opacity:1;transform:none}}
+.game .padlock{position:absolute;left:50%;top:50%;width:40px;height:47px;margin:-24px 0 0 -20px;opacity:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.75));animation:padl .6s 1.2s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes padl{0%{opacity:0;transform:translateY(-70px) scale(1.8) rotate(-25deg)}100%{opacity:1;transform:none}}
+.game .spk{position:absolute;color:#fff3b0;font-style:normal;font-size:.9rem;opacity:0;text-shadow:0 0 6px #ffd54a;animation:twk 2.4s 1.8s infinite}
+.game .spk.s1{left:18%;top:18%}.game .spk.s2{right:16%;bottom:16%;animation-delay:2.4s}.game .spk.s3{right:26%;top:12%;animation-delay:3s}
+@keyframes twk{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1.2) rotate(20deg)}}
 .game.shake{animation:shk .4s}
 @keyframes shk{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
-@media(prefers-reduced-motion:reduce){.game .lk,.game .padlock{animation-duration:.01s;animation-delay:0s}}
+@media(prefers-reduced-motion:reduce){.game .lk,.game .padlock{animation-duration:.01s;animation-delay:0s}.game .spk,.bulb,.music-btn.on{animation:none}}
 .game .gi{font-size:2.2rem;line-height:1}
 .game .gn{font-weight:700;font-size:1rem}
 /* окно выбора игрока */
@@ -225,6 +255,8 @@ details.peek li.used{opacity:.45;text-decoration:line-through}
 </head>
 <body>
 <canvas id="snow" aria-hidden="true"></canvas>
+<div id="garland" aria-hidden="true"><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i><i class="bulb"></i></div>
+<div class="music" id="music" hidden><button class="mn" id="music-next" title="Следующая" hidden>⏭</button><button class="music-btn" id="music-btn" title="Музыка">🎵</button></div>
 
 <main id="app">
   <section class="view active" id="view-home">
@@ -501,22 +533,60 @@ function renderHome(){
     (locked ? `<div class="muted" style="font-size:.85rem;margin:-4px 0 10px;text-align:center">Игры закрыты для всех, кроме админа.</div>` : "");
   tickTimer();
 }
+/* ---------- фоновая музыка: music/playlist.json = ["a.mp3", …]. Включается по нажатию кнопки 🎵 (браузеры не разрешают автозвук) ---------- */
+const Music = {
+  list: [], i: 0, a: null, want: prefs.get("music", true),
+  init(){
+    fetch("music/playlist.json", {cache: "no-cache"}).then(r => r.ok ? r.json() : []).then(j => {
+      const l = (Array.isArray(j) ? j : (j && j.files) || []).filter(f => typeof f === "string");
+      if(!l.length) return;
+      Music.list = l.slice().sort(() => Math.random() - .5);
+      $("music").hidden = false; $("music-next").hidden = l.length < 2;
+      Music.a = new Audio(); Music.a.volume = prefs.get("musicVol", .4); Music.a.preload = "none";
+      Music.a.addEventListener("ended", () => Music.next());
+      Music.a.addEventListener("error", () => { if(Music.list.length > 1) setTimeout(() => Music.next(), 400); });
+      Music.paint();
+      if(Music.want){ const first = e => { if(e.target.closest && e.target.closest("#music")) return; document.removeEventListener("pointerdown", first); if(Music.want && Music.a.paused) Music.play(); }; document.addEventListener("pointerdown", first); }   // первое нажатие где угодно запускает музыку
+    }).catch(() => {});
+  },
+  play(){ const a = Music.a; if(!a) return; if(!a.src) a.src = "music/" + encodeURI(Music.list[Music.i]); a.play().then(() => Music.paint()).catch(() => Music.paint()); },
+  next(){ Music.i = (Music.i + 1) % Music.list.length; Music.a.src = "music/" + encodeURI(Music.list[Music.i]); if(Music.want) Music.play(); },
+  toggle(){ const a = Music.a; if(!a) return; if(a.paused){ Music.want = true; Music.play(); } else { Music.want = false; a.pause(); } prefs.set("music", Music.want); Music.paint(); },
+  paint(){ const on = Music.a && !Music.a.paused; $("music-btn").textContent = on ? "🎵" : "🔇"; $("music-btn").classList.toggle("on", !!on); }
+};
+$("music-btn").addEventListener("click", () => Music.toggle());
+$("music-next").addEventListener("click", () => Music.next());
+document.addEventListener("visibilitychange", () => { const a = Music.a; if(!a) return; if(document.hidden) a.pause(); else if(Music.want) Music.play(); });
+Music.init();
+
 /* Замок на играх: meta.locked (общий для всех телефонов). Админ заходит в игры и при закрытом доступе. */
 const Locks = {
   lastHtml: "",
   on: () => !!Store.get().meta.locked,
   blocked: () => Locks.on() && !Admin.on(),
-  chains(){   // две золотые цепи крест-накрест и замок; звенья «падают» по очереди
-    const N = 9, mk = (x1, y1, x2, y2, d0) => {
-      const ang = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+  chains(){   // две золотые цепи крест-накрест, болты по углам, замок с красным бантом; звенья «падают» по очереди
+    const W = 180, H = 100, N = 12, mk = (x1, y1, x2, y2, d0) => {
+      const L = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / L, ny = (x2 - x1) / L, ang0 = Math.atan2(y2 - y1, x2 - x1);
       return Array.from({length: N}, (_, i) => {
-        const t = (i + .5) / N, x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t, w = i % 2 ? 4.2 : 9, h = i % 2 ? 1.6 : 4.4;
-        return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})"><g class="lk" style="animation-delay:${(d0 + i * .07).toFixed(2)}s">
-          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="#5c3b00" stroke-width="2.4"/>
-          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="#f7c948" stroke-width="1.5"/></g></g>`;
+        const t = (i + .5) / N, sag = 5 * Math.sin(Math.PI * t), x = x1 + (x2 - x1) * t + nx * sag, y = y1 + (y2 - y1) * t + ny * sag;
+        const dang = 5 * Math.PI * Math.cos(Math.PI * t) / L * 180 / Math.PI, ang = ang0 * 180 / Math.PI + dang;
+        const flat = i % 2 === 0, w = 19, h = flat ? 9.5 : 3.6;
+        return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${ang.toFixed(1)})"><g class="lk" style="animation-delay:${(d0 + i * .06).toFixed(2)}s">
+          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="#4a2c00" stroke-width="4.6"/>
+          <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="none" stroke="url(#gld)" stroke-width="3.2"/>
+          <rect x="${-w / 2 + 2}" y="${-h / 2 - .6}" width="${w * .45}" height="1" rx=".5" fill="#fff8d0" opacity="${flat ? .85 : .6}" stroke="none"/></g></g>`;
       }).join("");
     };
-    return `<svg class="chains" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">${mk(2, 3, 98, 57, 0)}${mk(98, 3, 2, 57, .3)}</svg><span class="padlock">🔒</span>`;
+    const bolt = (x, y) => `<circle cx="${x}" cy="${y}" r="6" fill="#4a2c00"/><circle cx="${x}" cy="${y}" r="4.6" fill="url(#gld)"/><circle cx="${x - 1.4}" cy="${y - 1.4}" r="1.3" fill="#fff8d0"/>`;
+    return `<svg class="chains" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><linearGradient id="gld" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#f4b82e"/><stop offset="1" stop-color="#b9780a"/></linearGradient></defs>
+      ${mk(8, 10, 172, 90, 0)}${mk(172, 10, 8, 90, .25)}${bolt(8, 10)}${bolt(172, 10)}${bolt(8, 90)}${bolt(172, 90)}</svg>
+      <svg class="padlock" viewBox="0 0 48 56" aria-hidden="true"><defs><linearGradient id="gld2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".5" stop-color="#f4b82e"/><stop offset="1" stop-color="#b9780a"/></linearGradient></defs>
+        <path d="M13 26V17a11 11 0 0 1 22 0v9" fill="none" stroke="#4a2c00" stroke-width="7" stroke-linecap="round"/><path d="M13 26V17a11 11 0 0 1 22 0v9" fill="none" stroke="#e8e8f0" stroke-width="4" stroke-linecap="round"/>
+        <rect x="5" y="25" width="38" height="28" rx="7" fill="#4a2c00"/><rect x="7" y="27" width="34" height="24" rx="5.5" fill="url(#gld2)"/>
+        <circle cx="24" cy="36.5" r="4" fill="#4a2c00"/><rect x="22.4" y="37" width="3.2" height="9" rx="1.4" fill="#4a2c00"/>
+        <path d="M24 24 C14 12 6 18 12 24 C16 27 22 25 24 24 C26 25 32 27 36 24 C42 18 34 12 24 24Z" fill="#d7263d" stroke="#7a0f1f" stroke-width="1.4" stroke-linejoin="round"/><circle cx="24" cy="24" r="3.3" fill="#ff5a6e" stroke="#7a0f1f" stroke-width="1.2"/></svg>
+      <i class="spk s1">✦</i><i class="spk s2">✦</i><i class="spk s3">✧</i>`;
   }
 };
 $("home-games").addEventListener("click", e => {
