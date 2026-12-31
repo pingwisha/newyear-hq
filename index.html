@@ -711,25 +711,30 @@ const Snow = (() => {
     }
     g.beginPath(); g.arc(0, 0, kind === 2 ? 5 : 3.6, 0, 6.283); g.fill();
   }
+  const SIZES = [12, 16, 20, 24, 28];            // размеры в css-px; спрайт рисуется сразу в нужном размере — без масштабирования (иначе линии «мерцают»)
   function makeSprites(){
-    const light = document.documentElement.dataset.ny === "snow", key = light ? "l" : "d";
+    const light = document.documentElement.dataset.ny === "snow", dpr = Math.min(devicePixelRatio || 1, 2), key = (light ? "l" : "d") + dpr;
     if(key === spriteTheme) return; spriteTheme = key;
-    sprites = [0, 1, 2].map(kind => {
-      const c = document.createElement("canvas"); c.width = c.height = SZ; const g = c.getContext("2d");
-      if(!light){ g.shadowColor = "rgba(190,225,255,.9)"; g.shadowBlur = 4; }
+    sprites = [0, 1, 2].map(kind => SIZES.map(sz => {
+      const px = Math.round(sz * dpr), c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d");
+      g.scale(px / SZ, px / SZ);
+      if(!light){ g.shadowColor = "rgba(190,225,255,.9)"; g.shadowBlur = 3; }
       drawFlake(g, kind, light ? "#5aa6ee" : "#ffffff"); return c;
-    });
-    const d = document.createElement("canvas"); d.width = d.height = SZ; const g = d.getContext("2d");   // мягкая «далёкая» снежинка
-    const gr = g.createRadialGradient(SZ/2, SZ/2, 0, SZ/2, SZ/2, SZ/2);
-    gr.addColorStop(0, light ? "rgba(90,166,238,.95)" : "rgba(255,255,255,.95)"); gr.addColorStop(1, light ? "rgba(90,166,238,0)" : "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, SZ, SZ); sprites.push(d);
+    }));
+    const col = light ? "90,166,238" : "255,255,255";
+    sprites.push([6, 8, 10].map(sz => {                         // мягкие далёкие точки
+      const px = Math.round(sz * dpr), c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d");
+      const gr = g.createRadialGradient(px/2, px/2, 0, px/2, px/2, px/2);
+      gr.addColorStop(0, `rgba(${col},.95)`); gr.addColorStop(1, `rgba(${col},0)`);
+      g.fillStyle = gr; g.fillRect(0, 0, px, px); return c;
+    }));
   }
   function make(anywhere){
-    const z = Math.random(), far = z < .45;                       // far — мелкие мягкие точки, near — крупные снежинки
-    return { x: Math.random() * w, y: anywhere ? Math.random() * h : -30,
-             s: far ? 5 + Math.random() * 5 : 14 + z * 14, kind: far ? 3 : Math.floor(Math.random() * 3),
+    const z = Math.random(), far = z < .45, bi = far ? Math.floor(Math.random() * 3) : Math.floor(z * 5);
+    return { x: Math.random() * w, y: anywhere ? Math.random() * h : -30, bi,
+             s: far ? [6, 8, 10][bi] : SIZES[Math.min(4, bi)], kind: far ? 3 : Math.floor(Math.random() * 3),
              v: far ? 14 + Math.random() * 14 : 24 + z * 30, ph: Math.random() * 6.28, sw: 6 + Math.random() * 14,
-             a: far ? .55 : .75 + Math.random() * .25, rot: Math.random() * 6.28, vr: (Math.random() - .5) * .8 };
+             a: far ? .55 : .75 + Math.random() * .25 };
   }
   function resize(){
     const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -744,13 +749,11 @@ const Snow = (() => {
     const dt = Math.min((t - last) / 1000 || 0.016, 0.05); last = t;
     ctx.clearRect(0, 0, w, h);
     for(const f of flakes){
-      f.y += f.v * dt; f.ph += dt * .8; f.rot += f.vr * dt;
+      f.y += f.v * dt; f.ph += dt * .8;
       if(f.y > h + 30){ Object.assign(f, make(false)); }
-      const x = f.x + Math.sin(f.ph) * f.sw, s = f.s;
+      const x = f.x + Math.sin(f.ph) * f.sw, hs = f.s / 2;
       ctx.globalAlpha = f.a;
-      if(f.kind === 3){ ctx.drawImage(sprites[3], x - s/2, f.y - s/2, s, s); }
-      else { ctx.setTransform(1, 0, 0, 1, 0, 0); const dpr = cv.width / w, c = Math.cos(f.rot) * dpr, sn = Math.sin(f.rot) * dpr;
-             ctx.setTransform(c, sn, -sn, c, x * dpr, f.y * dpr); ctx.drawImage(sprites[f.kind], -s/2, -s/2, s, s); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+      ctx.drawImage(sprites[f.kind][f.bi], x - hs, f.y - hs, f.s, f.s);
     }
     ctx.globalAlpha = 1;
     raf = requestAnimationFrame(frame);
